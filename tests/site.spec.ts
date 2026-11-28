@@ -144,6 +144,20 @@ test.describe('logo', () => {
     await expect(page.locator('.top .logo-cursor')).toHaveCSS('opacity', '0');
   });
 
+  test('link previews use the logo image in the page language', async ({ page, request }) => {
+    for (const [path, file] of [
+      ['/', '/og.png'],
+      ['/de', '/og-de.png'],
+    ]) {
+      await page.goto(path);
+      const url = (await page.locator('meta[property="og:image"]').getAttribute('content'))!;
+      expect(url.endsWith(file), path).toBe(true);
+      const res = await request.get(file);
+      expect(res.ok(), file).toBe(true);
+      expect(res.headers()['content-type']).toContain('image/png');
+    }
+  });
+
   test('tab and home-screen icons are served', async ({ page, request }) => {
     for (const [sel, type] of [
       ['link[rel="icon"][type="image/svg+xml"]', 'image/svg+xml'],

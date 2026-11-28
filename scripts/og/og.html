@@ -4,8 +4,9 @@
 <meta charset="utf-8" />
 <title>Share image</title>
 <style>
-  /* The link-preview image (og:image), 1200 x 630. Same type and colours as the site and the
-     LinkedIn banner A. Rendered to public/og.png by render.mjs. */
+  /* The link-preview image (og:image), 1200 x 630, in the brand's forest and mint with the
+     "iyoha" logo. render.mjs fills the logo from src/components/Logo.astro and renders English
+     (public/og.png) and German (public/og-de.png, via ?lang=de). */
   @font-face {
     font-family: 'Schibsted Grotesk';
     src: url('../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2') format('woff2');
@@ -22,10 +23,11 @@
     font-weight: 500;
   }
   :root {
-    --ink: #151513;
-    --term-text: #e9e8e1;
-    --term-dim: #9b998e;
-    --term-pass: #5fd09a;
+    --forest: #13281e;
+    --forest-deep: #0c1b14;
+    --text: #eef2ee;
+    --dim: #9db2a5;
+    --mint: #6fd39c;
     --sans: 'Schibsted Grotesk', system-ui, sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
   }
@@ -34,7 +36,7 @@
 
   .og {
     position: relative; width: 1200px; height: 630px; overflow: hidden;
-    background: var(--ink); color: var(--term-text);
+    background: var(--forest); color: var(--text);
   }
   .og::before {
     content: ''; position: absolute; inset: 0;
@@ -42,46 +44,68 @@
     background-size: 22px 22px;
     mask-image: linear-gradient(90deg, transparent 10%, #000 75%);
   }
-  .copy { position: absolute; left: 72px; top: 70px; width: 1056px; }
-  .name { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+  .copy { position: absolute; left: 72px; top: 64px; width: 1056px; }
+  .top { display: flex; align-items: center; gap: 22px; }
+  #logo { height: 46px; width: auto; color: var(--text); }
+  #logo .tick { stroke: var(--mint); }
   .label {
-    margin-top: 10px; font-family: var(--mono); font-size: 18px; font-weight: 500;
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--term-dim);
+    padding-left: 22px; border-left: 1px solid rgb(255 255 255 / 0.2);
+    font-family: var(--mono); font-size: 18px; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
   }
-  h1 { margin-top: 34px; font-size: 76px; font-weight: 750; line-height: 1.02; letter-spacing: -0.035em; }
-  h1 em { font-style: normal; color: var(--term-pass); }
+  .label b { color: var(--text); font-weight: 500; }
+  h1 { margin-top: 44px; font-size: 76px; font-weight: 750; line-height: 1.02; letter-spacing: -0.035em; }
+  h1 em { font-style: normal; color: var(--mint); }
+  [lang='de'] h1 { font-size: 66px; }
 
   .term {
     position: absolute; left: 72px; right: 72px; bottom: 64px;
     display: flex; align-items: center; gap: 28px;
     padding: 18px 24px;
-    background: #0b0b0a; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 14px;
+    background: var(--forest-deep); border: 1px solid rgb(255 255 255 / 0.1); border-radius: 14px;
     font-family: var(--mono); font-size: 17px; line-height: 1.6;
-    box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.6);
+    box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.5);
   }
   .checks { flex: 1; display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 26px; }
   .checks p { white-space: nowrap; }
-  .ok { color: var(--term-pass); margin-right: 10px; }
-  .dim { color: var(--term-dim); }
-  .url { flex: none; margin-left: auto; font-size: 20px; font-weight: 500; color: var(--term-pass); white-space: nowrap; }
+  .ok { color: var(--mint); margin-right: 10px; }
+  .dim { color: var(--dim); }
+  .url { flex: none; margin-left: auto; font-size: 20px; font-weight: 500; color: var(--mint); white-space: nowrap; }
 </style>
 </head>
 <body>
   <div class="og" id="og">
     <div class="copy">
-      <p class="name">Daniel Iyoha</p>
-      <p class="label">QA &amp; Web Development · Lagos</p>
-      <h1>I build websites,<br />then I try to <em>break</em> them.</h1>
+      <div class="top">
+        <svg id="logo" aria-label="iyoha" role="img"></svg>
+        <p class="label" data-t="label"><b>Daniel Iyoha</b> · QA &amp; Web Development · Lagos</p>
+      </div>
+      <h1 data-t="h1">I build websites,<br />then I try to <em>break</em> them.</h1>
     </div>
     <div class="term">
-      <div class="checks">
+      <div class="checks" data-t="checks">
         <p><span class="ok">✓</span>wimika.ng <span class="dim">› contrast checks</span></p>
         <p><span class="ok">✓</span>moneyguard <span class="dim">› launch flows</span></p>
         <p><span class="ok">✓</span>ellanielos.com.ng <span class="dim">› accessibility 100</span></p>
         <p><span class="ok">✓</span>linkhut <span class="dim">› bugs logged</span></p>
       </div>
-      <p class="url">daniel-iyoha.web.app</p>
+      <p class="url" data-t="url">daniel-iyoha.web.app</p>
     </div>
   </div>
+  <script>
+    // German version (?lang=de): same design, German words.
+    if (new URLSearchParams(location.search).get('lang') === 'de') {
+      document.documentElement.lang = 'de';
+      const set = (k, html) => (document.querySelector(`[data-t="${k}"]`).innerHTML = html);
+      set('label', '<b>Daniel Iyoha</b> · QA &amp; Webentwicklung · Lagos');
+      set('h1', 'Ich baue Websites.<br />Dann versuche ich, sie<br /><em>kaputtzumachen</em>.');
+      set('checks', [
+        ['wimika.ng', 'Kontrast-Checks'],
+        ['moneyguard', 'Launch-Abläufe'],
+        ['ellanielos.com.ng', 'Barrierefreiheit 100'],
+        ['linkhut', 'Bugs gemeldet'],
+      ].map(([a, b]) => `<p><span class="ok">✓</span>${a} <span class="dim">› ${b}</span></p>`).join(''));
+    }
+  </script>
 </body>
 </html>

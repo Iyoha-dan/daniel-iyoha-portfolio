@@ -56,10 +56,17 @@ const alternates = alternatesFor(enPath);
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="Daniel Iyoha" />
     {/* Link previews (LinkedIn, WhatsApp, X). Regenerate with: node scripts/og/render.mjs */}
-    <meta property="og:image" content={new URL('/og.png', Astro.site)} />
+    <meta property="og:image" content={new URL(lang === 'de' ? '/og-de.png' : '/og.png', Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Daniel Iyoha, QA & Web Development, Lagos: I build websites, then I try to break them." />
+    <meta
+      property="og:image:alt"
+      content={
+        lang === 'de'
+          ? 'iyoha – Daniel Iyoha, QA & Webentwicklung, Lagos: Ich baue Websites. Dann versuche ich, sie kaputtzumachen.'
+          : 'iyoha – Daniel Iyoha, QA & Web Development, Lagos: I build websites, then I try to break them.'
+      }
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:creator" content="@DanielIyoha9" />
     <script is:inline>
