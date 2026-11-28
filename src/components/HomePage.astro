@@ -7,6 +7,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import WorkIndex from '../components/WorkIndex.astro';
 import BugHunt from '../components/BugHunt.astro';
+import StatsCard from '../components/StatsCard.astro';
 import { pathFor, profileFor, ui, type Lang } from '../i18n';
 
 interface Props {
@@ -231,6 +232,8 @@ const personData = {
     <WorkIndex projects={projects} lang={lang} />
 
     <Testimonials items={testimonials} lang={lang} />
+
+    <StatsCard lang={lang} />
 
     <section id="experience" class="experience wrap section-rule" aria-labelledby="exp-title">
       <div class="section-head" data-reveal>

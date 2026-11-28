@@ -122,7 +122,8 @@ const deEducation = [
 
 const deHireRoutes: Record<string, { label: string; proof?: Record<string, string> }> = {
   tester: { label: 'Einen Tester' },
-  developer: { label: 'Einen Webentwickler' },
+  // Soft hyphen: on a phone the role card breaks it as "Web-/entwickler".
+  developer: { label: 'Einen Web­entwickler' },
   business: {
     label: 'Eine Firmen-Website',
     proof: {
@@ -172,7 +173,12 @@ export const ui = {
     hire: {
       button: 'Hiring?',
       kicker: 'The short route',
-      legend: "I'm hiring for",
+      legend: 'Who are you hiring?',
+      roles: {
+        tester: 'Release testing, test cases and automation',
+        developer: 'Fast, accessible websites with the tests built in',
+        business: 'A website your customers can use on their phones',
+      } as Record<string, string>,
       testsTitle: 'The tests behind this site',
       testsProof: (n: number) => `${n} tests run before every deploy`,
       websitesTitle: 'How I build business websites',
@@ -235,7 +241,12 @@ export const ui = {
     hire: {
       button: 'Sie suchen?',
       kicker: 'Der kurze Weg',
-      legend: 'Ich suche',
+      legend: 'Wen suchen Sie?',
+      roles: {
+        tester: 'Release-Tests, Testfälle und Automatisierung',
+        developer: 'Schnelle, barrierefreie Websites mit eingebauten Tests',
+        business: 'Eine Website, die Ihre Kunden am Handy nutzen können',
+      } as Record<string, string>,
       testsTitle: 'Die Tests hinter dieser Website',
       testsProof: (n: number) => `${n} Tests laufen vor jedem Deploy`,
       websitesTitle: 'Wie ich Firmen-Websites baue',

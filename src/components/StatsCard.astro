@@ -1,0 +1,302 @@
+---
+// "By the numbers": the career-stats card on the homepage (between the testimonials and
+// Experience), like the stats screen at the end of a match. Every figure comes from the site's own
+// data, so it stays true as the data changes: the test count from the last `npm test` run, the
+// Linkhut and MoneyGuard results, the web projects, the best Lighthouse set and the experience
+// dates. The one fixed figure is wimika.ng's 74 contrast failures (case study, "How I checked it").
+// Numbers rest on their real values and count up once when the card scrolls into view.
+import { profileFor, type Lang } from '../i18n';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+const { projects, experience } = profileFor(lang);
+
+type Run = { stats: { expected: number; unexpected: number; flaky?: number } };
+const runs = import.meta.glob<{ default: Run }>('../data/test-run.json', { eager: true });
+const run = Object.values(runs)[0]?.default;
+const testCount = run ? run.stats.expected + run.stats.unexpected + (run.stats.flaky ?? 0) : 0;
+
+const linkhut = projects.find((p) => p.results);
+const release = projects.find((p) => !p.results && p.checks);
+const web = projects.filter((p) => p.group === 'web');
+const perfect = projects.find((p) => p.scores?.values.every((s) => s.value === 100));
+const since = experience.dates.match(/\d{4}/)?.[0];
+const sinceMonth = experience.dates.split('–')[0].trim();
+const CONTRAST_CAUGHT = 74;
+
+const severities = (bugs: { severity: string }[] = []) =>
+  [...Map.groupBy(bugs, (b) => b.severity)].map(([sev, list]) => `${list.length} ${sev}`).join(', ');
+
+const t = {
+  en: {
+    title: 'By the numbers',
+    sub: 'Every figure from real work',
+    tests: ['automated tests', 'this site · run before every deploy'],
+    cases: ['test cases run', (p: number, f: number) => `${linkhut?.title} · ${p} passed, ${f} failed`],
+    flows: ['launch flows verified', 'MoneyGuard app release'],
+    bugs: ['bugs logged', (s: string) => `${linkhut?.title} · ${s}`],
+    sites: ['websites shipped', 'this one'],
+    contrast: ['contrast failures caught', 'wimika.ng · now blocked on every build'],
+    lighthouse: 'Lighthouse, mobile',
+    lhFrom: (title: string, date: string) => `${title} · ${date}`,
+    since: ['testing since', `Software Tester, Wimika · ${sinceMonth}`],
+    live: 'live',
+    best: 'best',
+    lhSpoken: 'Lighthouse scores',
+  },
+  de: {
+    title: 'In Zahlen',
+    sub: 'Jede Zahl aus echter Arbeit',
+    tests: ['automatisierte Tests', 'diese Website · laufen vor jedem Deploy'],
+    cases: ['Testfälle ausgeführt', (p: number, f: number) => `${linkhut?.title} · ${p} bestanden, ${f} fehlgeschlagen`],
+    flows: ['Launch-Abläufe geprüft', 'Release der MoneyGuard-App'],
+    bugs: ['Bugs gemeldet', (s: string) => `${linkhut?.title} · ${s}`],
+    sites: ['Websites umgesetzt', 'diese hier'],
+    contrast: ['Kontrastfehler gefunden', 'wimika.ng · jetzt bei jedem Build blockiert'],
+    lighthouse: 'Lighthouse, mobil',
+    lhFrom: (title: string, date: string) => `${title} · ${date}`,
+    since: ['teste seit', `Softwaretester, Wimika · ${sinceMonth}`],
+    live: 'live',
+    best: 'Bestwert',
+    lhSpoken: 'Lighthouse-Werte',
+  },
+}[lang];
+
+const siteNames = [...web.map((p) => p.title.split(' ')[0]), t.sites[1]].join(' · ');
+---
+
+<section id="stats" class="stats-section wrap" aria-labelledby="stats-title" data-reveal>
+  <div class="stats" data-stats>
+    <div class="stats-head">
+      <h2 id="stats-title">{t.title}</h2>
+      <p>{t.sub}</p>
+    </div>
+    <ul class="tiles">
+      {
+        testCount > 0 && (
+          <li class="tile">
+            <span class="badge">{t.live}</span>
+            <span class="n" data-count={testCount}>{testCount}</span>
+            <span class="what">{t.tests[0]}</span>
+            <span class="from">{t.tests[1]}</span>
+          </li>
+        )
+      }
+      {
+        linkhut?.results && (
+          <li class="tile">
+            <span class="n" data-count={linkhut.results.passed + linkhut.results.failed}>
+              {linkhut.results.passed + linkhut.results.failed}
+            </span>
+            <span class="what">{t.cases[0]}</span>
+            <span class="from">{(t.cases[1] as (p: number, f: number) => string)(linkhut.results.passed, linkhut.results.failed)}</span>
+          </li>
+        )
+      }
+      {
+        release?.checks && (
+          <li class="tile">
+            <span class="n" data-count={release.checks.length}>{release.checks.length}</span>
+            <span class="what">{t.flows[0]}</span>
+            <span class="from">{t.flows[1]}</span>
+          </li>
+        )
+      }
+      {
+        linkhut?.bugs && (
+          <li class="tile">
+            <span class="n fail" data-count={linkhut.bugs.length}>{linkhut.bugs.length}</span>
+            <span class="what">{t.bugs[0]}</span>
+            <span class="from">{(t.bugs[1] as (s: string) => string)(severities(linkhut.bugs))}</span>
+          </li>
+        )
+      }
+      <li class="tile">
+        <span class="n" data-count={web.length + 1}>{web.length + 1}</span>
+        <span class="what">{t.sites[0]}</span>
+        <span class="from">{siteNames}</span>
+      </li>
+      <li class="tile">
+        <span class="n" data-count={CONTRAST_CAUGHT}>{CONTRAST_CAUGHT}</span>
+        <span class="what">{t.contrast[0]}</span>
+        <span class="from">{t.contrast[1]}</span>
+      </li>
+      {
+        perfect?.scores && (
+          <li class="tile">
+            <span class="badge">{t.best}</span>
+            <span class="what">{t.lighthouse}</span>
+            <span class="rings" role="img" aria-label={`${t.lhSpoken}: ${perfect.scores.values.map((s) => `${s.label} ${s.value}`).join(', ')}`}>
+              {perfect.scores.values.map((s) => (
+                <span class="ring" style={`--v:${s.value}`} aria-hidden="true">
+                  {s.value}
+                </span>
+              ))}
+            </span>
+            <span class="from">{t.lhFrom(perfect.title, perfect.scores.date)}</span>
+          </li>
+        )
+      }
+      {
+        since && (
+          <li class="tile">
+            <span class="n" data-count={since} data-from={Number(since) - 6}>
+              {since}
+            </span>
+            <span class="what">{t.since[0]}</span>
+            <span class="from">{t.since[1]}</span>
+          </li>
+        )
+      }
+    </ul>
+  </div>
+</section>
+
+<script>
+  // Count up once on first sight; the markup already holds the real numbers.
+  const card = document.querySelector<HTMLElement>('[data-stats]');
+  if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    new IntersectionObserver(
+      (entries, observer) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        const els = [...card.querySelectorAll<HTMLElement>('[data-count]')];
+        const start = performance.now();
+        const step = (now: number) => {
+          let busy = false;
+          els.forEach((el, i) => {
+            const to = Number(el.dataset.count);
+            const from = Number(el.dataset.from ?? 0);
+            const t = Math.min(Math.max((now - start - i * 80) / 900, 0), 1);
+            el.textContent = String(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))));
+            if (t < 1) busy = true;
+          });
+          if (busy) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      },
+      { threshold: 0.35 },
+    ).observe(card);
+  }
+</script>
+
+<style>
+  .stats-section {
+    padding-block: clamp(24px, 4vw, 48px);
+  }
+  .stats {
+    padding: clamp(18px, 3vw, 32px);
+    border-radius: 20px;
+    background: var(--term);
+    color: var(--term-text);
+  }
+  .stats-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+  .stats-head h2 {
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: 720;
+    letter-spacing: -0.02em;
+  }
+  .stats-head p {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--term-dim);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    margin-top: 18px;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.08);
+  }
+  .tile {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    padding: 18px 18px 20px;
+    background: var(--term);
+  }
+  .n {
+    font-family: var(--mono);
+    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.8rem);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--term-pass);
+    font-variant-numeric: tabular-nums;
+  }
+  .n.fail {
+    color: #ff8a7a;
+  }
+  .what {
+    font-weight: 650;
+  }
+  .from {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: var(--term-dim);
+  }
+  .badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgb(95 208 154 / 0.15);
+    color: var(--term-pass);
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .rings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 4px 2px;
+  }
+  .ring {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, var(--term) 78%, transparent 80%),
+      conic-gradient(var(--term-pass) calc(var(--v) * 1%), rgb(255 255 255 / 0.1) 0);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--term-pass);
+  }
+  @media (max-width: 860px) {
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 360px) {
+    .tile {
+      padding: 14px 12px 16px;
+    }
+    .ring {
+      width: 34px;
+      height: 34px;
+      font-size: 0.66rem;
+    }
+  }
+</style>

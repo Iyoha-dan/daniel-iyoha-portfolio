@@ -96,6 +96,28 @@ test.describe('hiring menu', () => {
     }
   });
 
+  test('roles are picked like a role-select screen: icon cards, then a line about the role', async ({ page }) => {
+    await menuButton(page).click();
+    await expect(panel(page).getByRole('group', { name: 'Who are you hiring?' })).toBeVisible();
+    const cards = panel(page).locator('.role-card');
+    await expect(cards).toHaveCount(hireRoutes.length);
+    for (const card of await cards.all()) await expect(card.locator('svg')).toBeVisible();
+    await panel(page).getByRole('radio', { name: 'A web developer' }).check();
+    await expect(panel(page).locator('[data-route="developer"] .role-line')).toHaveText(/tests built in/);
+    // The radios keep their plain names (the icons are hidden from screen readers).
+    await expect(panel(page).getByRole('radio', { name: 'A business website', exact: true })).toHaveCount(1);
+  });
+
+  test('role names fit their cards, even the long German ones on a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/de');
+    await page.getByRole('button', { name: 'Sie suchen?' }).click();
+    for (const card of await page.locator('.role-card').all()) {
+      const fits = await card.evaluate((el) => [...el.querySelectorAll('.role-name')].every((n) => n.scrollWidth <= el.clientWidth));
+      expect(fits).toBe(true);
+    }
+  });
+
   test('Escape or a click outside closes it', async ({ page }) => {
     await menuButton(page).click();
     await expect(panel(page)).toBeVisible();
@@ -126,6 +148,44 @@ test.describe('hiring menu', () => {
     await expect(panel(page).getByRole('link', { name: /All the ways to reach me/ })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('stats card', () => {
+  const linkhut = projects.find((p) => p.results)!;
+  const release = projects.find((p) => !p.results && p.checks)!;
+  const webCount = projects.filter((p) => p.group === 'web').length;
+
+  test('every number comes from the project data', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    const card = page.locator('[data-stats]');
+    await expect(card.getByRole('heading', { name: 'By the numbers' })).toBeVisible();
+    const numbers = await card.locator('[data-count]').evaluateAll((els) => els.map((el) => el.textContent!.trim()));
+    for (const n of [
+      String(linkhut.results!.passed + linkhut.results!.failed),
+      String(release.checks!.length),
+      String(linkhut.bugs!.length),
+      String(webCount + 1),
+      '74',
+      '2024',
+    ])
+      expect(numbers, n).toContain(n);
+    // The numbers it shows are the ones it counts up to.
+    for (const el of await card.locator('[data-count]').all()) await expect(el).toHaveText((await el.getAttribute('data-count'))!);
+    await expect(card.locator('.rings')).toHaveAttribute('aria-label', /100, .*100, .*100, .*100/);
+  });
+
+  test('counts up when it comes into view, and lands on the real numbers', async ({ page }) => {
+    await page.locator('[data-stats]').scrollIntoViewIfNeeded();
+    const card = page.locator('[data-stats]');
+    for (const el of await card.locator('[data-count]').all()) await expect(el).toHaveText((await el.getAttribute('data-count'))!);
+  });
+
+  test('speaks German on the German homepage', async ({ page }) => {
+    await page.goto('/de');
+    await expect(page.locator('[data-stats]').getByRole('heading', { name: 'In Zahlen' })).toBeVisible();
+    await expect(page.locator('[data-stats]')).toContainText('bestanden');
   });
 });
 
