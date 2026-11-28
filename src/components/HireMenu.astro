@@ -71,6 +71,7 @@ const icons: Record<string, string> = {
       routes.map((r) => (
         <div class="hire-route" data-route={r.id}>
           {t.roles[r.id] && <p class="role-line">{t.roles[r.id]}</p>}
+          <div class="route-body">
           <ul>
             {r.items.map((it) => (
               <li>
@@ -96,13 +97,16 @@ const icons: Record<string, string> = {
             )}
             <a href={`mailto:${person.email}`}>{t.email}</a>
           </div>
+          </div>
         </div>
       ))
     }
 
+    <div class="hire-links">
     <a class="hire-more" href={to('contact')}>{t.more}</a>
     {alt && lang === 'de' && <a class="hire-more hire-lang" href={alt} hreflang="en" lang="en" data-lang-switch="en">{t.otherLang}</a>}
     {alt && lang === 'en' && <a class="hire-more hire-lang" href={alt} hreflang="de" lang="de" data-lang-switch="de">Diese Seite auf Deutsch →</a>}
+    </div>
   </div>
 </div>
 
@@ -213,6 +217,38 @@ const icons: Record<string, string> = {
   }
   .hire-panel[hidden] {
     display: none;
+  }
+  /* Desktop and tablets: as wide as the nav cluster it opens from (the Hiring? button to the
+     theme toggle), left edge under the button, growing out of it; picks and buttons side by side. */
+  @media (min-width: 561px) {
+    .hire-panel {
+      top: calc(100% + 20px);
+      left: 0;
+      right: 0;
+      width: auto;
+      min-width: 440px;
+      transform-origin: top left;
+    }
+    .route-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 20px;
+      align-items: start;
+    }
+    .route-body .hire-actions {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      margin-top: 0;
+      padding-top: 10px;
+    }
+    .route-body .hire-actions a {
+      justify-content: center;
+    }
+    .hire-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 20px;
+    }
   }
   @keyframes hire-in {
     from {

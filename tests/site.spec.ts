@@ -108,6 +108,17 @@ test.describe('hiring menu', () => {
     await expect(panel(page).getByRole('radio', { name: 'A business website', exact: true })).toHaveCount(1);
   });
 
+  test('on desktop it hangs from the button, as wide as the nav, and fits a 720px-tall laptop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await menuButton(page).click();
+    const button = (await menuButton(page).boundingBox())!;
+    const nav = (await page.locator('.top-actions').boundingBox())!;
+    const box = (await panel(page).boundingBox())!;
+    expect(Math.abs(box.x - button.x)).toBeLessThan(2);
+    expect(Math.abs(box.width - nav.width)).toBeLessThan(2);
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+  });
+
   test('role names fit their cards, even the long German ones on a small phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/de');
