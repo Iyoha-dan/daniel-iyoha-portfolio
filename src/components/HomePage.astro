@@ -92,7 +92,7 @@ const personData = {
             tick();
           })();
         </script>
-        <p class="label hero-role">{person.role} · {person.location}</p>
+        <p class="label hero-role"><span class="hero-name">{person.name}</span> · {person.role} · {person.location}</p>
         <h1 id="hero-title">
           {headStart}
           {
@@ -377,6 +377,11 @@ const personData = {
   }
   .hero-role {
     margin-top: 28px;
+  }
+  /* The name lives here now that the header shows the logo. */
+  .hero-name {
+    color: var(--ink);
+    font-weight: 500;
   }
   /* German has one long word to fit ("kaputtzumachen."), so its headline runs a little smaller. */
   h1:lang(de) {

@@ -1,0 +1,69 @@
+---
+// The "iyoha" logo (brand Direction 7, "Typed & tested"): JetBrains Mono Bold letters, outlined so
+// no extra font loads (regenerate with scripts/logo/gen.mjs), and a tick in the site's pass green.
+// On load the cursor blinks twice and turns into the tick, once. Reduced motion: just the tick.
+interface Props {
+  height?: number;
+  animate?: boolean;
+}
+const { height = 22, animate = true } = Astro.props;
+const width = Math.round((height * 3594) / 1046);
+---
+
+<svg class:list={['logo', { 'logo-animate': animate }]} viewBox="66 -856 3594 1046" width={width} height={height} aria-hidden="true" focusable="false">
+  <path d="M558 0L76 0L76-114L268-114L268-437L101-437L101-550L388-550L388-114L558-114L558 0ZM318-642L318-642Q280-642 258-661.5Q236-681 236-714L236-714Q236-747 258-766.5Q280-786 318-786L318-786Q356-786 378-766.5Q400-747 400-714L400-714Q400-681 378-661.5Q356-642 318-642ZM867 180L736 180L813-30L608-550L745-550L847-269Q855-246 863-213.5Q871-181 875-160L875-160Q880-181 888-213.5Q896-246 904-269L904-269L1000-550L1132-550L867 180ZM1440 9L1440 9Q1370 9 1318.5-17.5Q1267-44 1238.5-92.5Q1210-141 1210-207L1210-207L1210-343Q1210-409 1238.5-457.5Q1267-506 1318.5-532.5Q1370-559 1440-559L1440-559Q1511-559 1562-532.5Q1613-506 1641.5-457.5Q1670-409 1670-344L1670-344L1670-207Q1670-141 1641.5-92.5Q1613-44 1562-17.5Q1511 9 1440 9ZM1440-100L1440-100Q1490-100 1517.5-127.5Q1545-155 1545-207L1545-207L1545-343Q1545-396 1517.5-423Q1490-450 1440-450L1440-450Q1391-450 1363-423Q1335-396 1335-343L1335-343L1335-207Q1335-155 1363-127.5Q1391-100 1440-100ZM1912 0L1787 0L1787-730L1912-730L1912-550L1909-445L1911-445Q1918-493 1949-522L1949-522Q1988-560 2057-560L2057-560Q2138-560 2186.5-506Q2235-452 2235-361L2235-361L2235 0L2110 0L2110-348Q2110-398 2084-425Q2058-452 2011-452L2011-452Q1965-452 1938.5-424Q1912-396 1912-344L1912-344L1912 0ZM2519 10L2519 10Q2434 10 2385-35Q2336-80 2336-156L2336-156Q2336-237 2390-281Q2444-325 2543-325L2543-325L2680-325L2680-372Q2680-412 2654-434.5Q2628-457 2583-457L2583-457Q2542-457 2515-439Q2488-421 2483-390L2483-390L2361-390Q2370-468 2431-514Q2492-560 2587-560L2587-560Q2688-560 2746.5-509.5Q2805-459 2805-373L2805-373L2805 0L2684 0L2684-96L2682-96Q2674-54 2639-26L2639-26Q2594 10 2519 10ZM2560-84L2560-84Q2613-84 2646.5-111Q2680-138 2680-181L2680-181L2680-248L2545-248Q2507-248 2484-226Q2461-204 2461-168L2461-168Q2461-129 2487.5-106.5Q2514-84 2560-84Z" fill="currentColor" />
+  <rect class="logo-cursor" x="2930" y="-130" width="600" height="130" fill="currentColor" />
+  <path class="logo-tick" d="M3000 -260L3180 -90L3530 -480" fill="none" stroke-width="120" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+
+<style>
+  .logo {
+    display: block;
+    overflow: visible;
+  }
+  .logo-tick {
+    stroke: var(--pass);
+  }
+  .logo-cursor {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .logo-animate .logo-cursor {
+      animation: logo-cursor 1.2s steps(1, end) 0.25s both;
+    }
+    .logo-animate .logo-tick {
+      transform-box: fill-box;
+      transform-origin: 50% 60%;
+      animation: logo-tick 420ms var(--ease-out) 1.45s both;
+    }
+  }
+  @keyframes logo-cursor {
+    0% {
+      opacity: 1;
+    }
+    25% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+    75%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes logo-tick {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+</style>

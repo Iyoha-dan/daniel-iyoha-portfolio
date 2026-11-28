@@ -4,12 +4,13 @@
 // Google account can read `feedback`); this page just shows what Firestore lets it see.
 import Base from '../layouts/Base.astro';
 import { person } from '../data/profile';
+import Logo from '../components/Logo.astro';
 ---
 
 <Base title={`Inbox · ${person.name}`} description="Private feedback inbox." noindex>
   <header class="top wrap">
-    <a class="brand" href="/">
-      <img src="/favicon.svg" alt="" width="24" height="24" />
+    <a class="brand" href="/" aria-label={`${person.name}, home`}>
+      <Logo height={20} animate={false} />
       <span>Inbox</span>
     </a>
     <div class="who" data-who hidden>

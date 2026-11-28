@@ -129,6 +129,34 @@ test.describe('hiring menu', () => {
   });
 });
 
+test.describe('logo', () => {
+  test('the header shows the logo, and the name is still on screen', async ({ page }) => {
+    const brand = page.getByRole('link', { name: 'Daniel Iyoha, back to top' });
+    await expect(brand.locator('svg.logo')).toBeVisible();
+    await expect(brand.locator('svg.logo')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('.hero-name')).toHaveText('Daniel Iyoha');
+  });
+
+  test('ends on the tick, straight away with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(page.locator('.top .logo-tick')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.top .logo-cursor')).toHaveCSS('opacity', '0');
+  });
+
+  test('tab and home-screen icons are served', async ({ page, request }) => {
+    for (const [sel, type] of [
+      ['link[rel="icon"][type="image/svg+xml"]', 'image/svg+xml'],
+      ['link[rel="apple-touch-icon"]', 'image/png'],
+    ] as const) {
+      const href = (await page.locator(sel).getAttribute('href'))!;
+      const res = await request.get(href);
+      expect(res.ok(), href).toBe(true);
+      expect(res.headers()['content-type'], href).toContain(type);
+    }
+  });
+});
+
 test.describe('links', () => {
   test('external links open safely in a new tab', async ({ page }) => {
     const external = page.locator('a[href^="http"]');

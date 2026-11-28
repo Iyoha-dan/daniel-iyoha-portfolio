@@ -3,6 +3,7 @@
 // elsewhere they lead back to the homepage sections.
 import ThemeToggle from './ThemeToggle.astro';
 import HireMenu from './HireMenu.astro';
+import Logo from './Logo.astro';
 import { person } from '../data/profile';
 import { pathFor, ui, type Lang } from '../i18n';
 
@@ -30,8 +31,7 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
   <div class="scroll-progress" aria-hidden="true"></div>
   <div class="wrap top-inner">
     <a class="brand" href={home ? '#main' : homeHref} aria-label={home ? `${person.name}, ${t.nav.backToTop}` : `${person.name}, ${t.nav.home}`}>
-      <img src="/favicon.svg" alt="" width="26" height="26" />
-      <span>{person.name}</span>
+      <Logo height={24} />
     </a>
     <div class="top-actions">
       <HireMenu home={home} lang={lang} alt={alt} />
@@ -116,9 +116,8 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    min-height: 44px;
+    color: var(--ink);
     text-decoration: none;
   }
   .top ul {
@@ -211,8 +210,7 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
   /* Phones: no room for both, so "Hiring?" (which ends with every way to get in touch) takes the
      Contact pill's place and its dark style. */
   @media (max-width: 560px) {
-    .top nav,
-    .lang-switch {
+    .top nav {
       display: none;
     }
     .top-actions :global(.hire-btn) {
