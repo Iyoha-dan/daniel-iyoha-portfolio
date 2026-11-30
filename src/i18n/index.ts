@@ -230,7 +230,7 @@ export const ui = {
       businessLink: 'See how I work →',
       viewCv: 'View CV →',
     },
-    footer: { built: 'Built with Astro. Tested with Playwright:', readTests: 'read the tests ↗' },
+    footer: { built: 'Built with Astro. Tested with Playwright:', readTests: 'read the tests ↗', season: 'Merry Christmas from Lagos' },
     suggest: { text: '', go: '', stay: '' },
   },
   de: {
@@ -298,7 +298,7 @@ export const ui = {
       businessLink: 'So arbeite ich →',
       viewCv: 'Lebenslauf ansehen (EN) →',
     },
-    footer: { built: 'Gebaut mit Astro. Getestet mit Playwright:', readTests: 'Tests ansehen ↗' },
+    footer: { built: 'Gebaut mit Astro. Getestet mit Playwright:', readTests: 'Tests ansehen ↗', season: 'Frohe Weihnachten aus Lagos' },
     suggest: { text: 'Diese Seite gibt es auch auf Deutsch.', go: 'Auf Deutsch lesen', stay: 'Auf Englisch bleiben' },
   },
 };

@@ -200,6 +200,51 @@ test.describe('stats card', () => {
   });
 });
 
+test.describe('december', () => {
+  const at = async (page, iso: string, path = '/') => {
+    await page.clock.setFixedTime(new Date(iso));
+    await page.goto(path);
+  };
+  const html = (page) => page.locator('html');
+
+  test('turns itself on in December: lights, snow, the logo hat and a greeting', async ({ page }) => {
+    await at(page, '2026-12-10T10:00:00');
+    await expect(html(page)).toHaveAttribute('data-season', 'christmas');
+    await expect(page.locator('.top .lights')).toBeVisible();
+    await expect(page.locator('.top .logo-hat')).toBeVisible();
+    await expect(page.locator('[data-snow]')).toBeVisible();
+    await expect(page.locator('.foot .greeting')).toHaveText(/Merry Christmas from Lagos/);
+    // Decoration only: hidden from screen readers and never in the way of a click.
+    await expect(page.locator('.top .lights')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('[data-snow]')).toHaveCSS('pointer-events', 'none');
+    await page.goto('/de');
+    await expect(page.locator('.foot .greeting')).toHaveText(/Frohe Weihnachten aus Lagos/);
+  });
+
+  test('stays off outside December, and ?season=off turns it off', async ({ page }) => {
+    await at(page, '2026-11-15T10:00:00');
+    await expect(html(page)).not.toHaveAttribute('data-season', /.+/);
+    await expect(page.locator('.top .lights')).toBeHidden();
+    await expect(page.locator('.top .logo-hat')).toBeHidden();
+    await expect(page.locator('.foot .greeting')).toBeHidden();
+    await at(page, '2026-12-24T10:00:00', '/?season=off');
+    await expect(html(page)).not.toHaveAttribute('data-season', /.+/);
+  });
+
+  test('?season=christmas previews it any time', async ({ page }) => {
+    await at(page, '2026-07-01T10:00:00', '/?season=christmas');
+    await expect(html(page)).toHaveAttribute('data-season', 'christmas');
+  });
+
+  test('with reduced motion: no snow, and the lights stay still', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await at(page, '2026-12-10T10:00:00');
+    await expect(page.locator('.top .lights')).toBeVisible();
+    await expect(page.locator('.top .lights span').first()).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('[data-snow]')).toBeHidden();
+  });
+});
+
 test.describe('logo', () => {
   test('the header shows the logo, and the name is still on screen', async ({ page }) => {
     const brand = page.getByRole('link', { name: 'Daniel Iyoha, back to top' });

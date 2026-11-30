@@ -7,6 +7,7 @@ import sansFont from '@fontsource-variable/schibsted-grotesk/files/schibsted-gro
 import monoFont from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url';
 import monoMediumFont from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2?url';
 import { alternatesFor, ui, type Lang } from '../i18n';
+import Season from '../components/Season.astro';
 
 interface Props {
   title: string;
@@ -76,10 +77,17 @@ const alternates = alternatesFor(enPath);
         const saved = localStorage.getItem('theme');
         if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
       } catch {}
+      // December: lights, snow, a hat on the logo and a greeting (all keyed off data-season).
+      // By the visitor's own date; ?season=christmas previews it, ?season=off turns it off.
+      (() => {
+        const ask = new URLSearchParams(location.search).get('season');
+        if (ask === 'christmas' || (ask !== 'off' && new Date().getMonth() === 11)) document.documentElement.dataset.season = 'christmas';
+      })();
     </script>
   </head>
   <body>
     <a class="skip" href="#main">{ui[lang].skip}</a>
+    {!noindex && <Season />}
     <slot />
     <script>
       import '../scripts/motion';

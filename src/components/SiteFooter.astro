@@ -10,7 +10,7 @@ const t = ui[lang].footer;
 
 <footer class="foot">
   <div class="wrap foot-inner">
-    <p>© {new Date().getFullYear()} {person.name}</p>
+    <p>© {new Date().getFullYear()} {person.name}<span class="season-only greeting"> · {t.season}</span></p>
     <p>
       {t.built}
       <a href={`${person.repo}/blob/main/tests/site.spec.ts`} target="_blank" rel="noopener noreferrer">{t.readTests}</a>

@@ -1,0 +1,85 @@
+---
+// December snow. The season itself is switched on in Base.astro (before first paint) as
+// data-season="christmas" on <html>: from 1 to 31 December by the visitor's own date, or with
+// ?season=christmas to preview it (?season=off turns it off). The flakes fall on a fixed canvas
+// behind the page content (z-index -1 under the page background), so they never cover text or
+// controls. Off with reduced motion; paused while the tab is hidden.
+---
+
+<canvas class="snow" data-snow aria-hidden="true" hidden></canvas>
+
+<script>
+  const root = document.documentElement;
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-snow]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+
+  if (canvas && root.dataset.season === 'christmas' && !reduced.matches) {
+    canvas.hidden = false;
+    const ctx = canvas.getContext('2d')!;
+    let w = 0;
+    let h = 0;
+    type Flake = { x: number; y: number; r: number; vy: number; sway: number; phase: number };
+    let flakes: Flake[] = [];
+    const make = (anywhere: boolean): Flake => ({
+      x: Math.random() * w,
+      y: anywhere ? Math.random() * h : -6,
+      r: 0.9 + Math.random() * 1.8,
+      vy: 14 + Math.random() * 26,
+      sway: 6 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2,
+    });
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      w = innerWidth;
+      h = innerHeight;
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const count = Math.round(Math.min(70, w / 18));
+      flakes = Array.from({ length: count }, () => make(true));
+    };
+    resize();
+    addEventListener('resize', resize);
+
+    const isDark = () => root.dataset.theme === 'dark' || (!root.dataset.theme && darkScheme.matches);
+    let last = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = isDark() ? 'rgba(255, 255, 255, 0.55)' : 'rgba(120, 140, 155, 0.45)';
+      ctx.beginPath();
+      for (const f of flakes) {
+        f.y += f.vy * dt;
+        f.phase += dt * 0.8;
+        if (f.y > h + 6) Object.assign(f, make(false));
+        const x = f.x + Math.sin(f.phase) * f.sway;
+        ctx.moveTo(x + f.r, f.y);
+        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    document.addEventListener('visibilitychange', () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    });
+  }
+</script>
+
+<style>
+  .snow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+</style>

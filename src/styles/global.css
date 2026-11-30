@@ -233,6 +233,14 @@ ol {
 }
 
 /* Scroll progress: a 2px line under the header, filled by src/scripts/motion.ts. */
+/* December only (data-season="christmas" on <html>, set in Base.astro). */
+.season-only {
+  display: none;
+}
+:root[data-season='christmas'] .season-only {
+  display: inline;
+}
+
 .scroll-progress {
   position: absolute;
   left: 0;
