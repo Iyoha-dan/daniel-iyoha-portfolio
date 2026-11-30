@@ -28,7 +28,6 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
 ---
 
 <header class="top">
-  <div class="scroll-progress" aria-hidden="true"></div>
   <div class="lights" aria-hidden="true">{Array.from({ length: 36 }, () => <span />)}</div>
   <div class="wrap top-inner">
     <a class="brand" href={home ? '#main' : homeHref} aria-label={home ? `${person.name}, ${t.nav.backToTop}` : `${person.name}, ${t.nav.home}`}>

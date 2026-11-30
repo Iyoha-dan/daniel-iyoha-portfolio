@@ -1,18 +1,12 @@
 // Scroll motion for the portfolio, built on Motion (motion.dev).
 //  - [data-reveal] elements fade up once as they enter the viewport; siblings in a grid stagger.
-//  - .scroll-progress fills as the page scrolls (state: where you are on a long page).
 //  - Phone mockups drift against their browser screenshots for a little depth.
-// Reduced motion keeps the progress bar (it moves only with the reader's own scrolling) and drops the rest.
+// Reduced motion drops all of it.
 
 import { animate, inView, scroll, stagger } from 'motion';
 
 const ease = [0.22, 1, 0.36, 1] as const; // matches --ease-out in global.css
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const progress = document.querySelector<HTMLElement>('.scroll-progress');
-if (progress) {
-  scroll(animate(progress, { transform: ['scaleX(0)', 'scaleX(1)'] }, { ease: 'linear' }));
-}
 
 if (!reduceMotion) {
   // Hide only what's below the fold. Anything already on screen stays put, so nothing flickers
