@@ -348,17 +348,6 @@ test.describe('accessibility', () => {
   });
 });
 
-test.describe('local time', () => {
-  test('shows the current time in Lagos', async ({ page }) => {
-    const lagos = () =>
-      new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' }).format(new Date());
-    const before = lagos();
-    const shown = await page.locator('[data-lagos-time]').textContent();
-    // Allow for the minute ticking over between reading the page and checking.
-    expect([before, lagos()]).toContain(shown);
-  });
-});
-
 test.describe('work index', () => {
   const tiles = (page) => page.locator('[data-work-list] [data-tile]');
   const item = (page, i: number) => page.locator(`[data-work-list] li[data-index="${i}"]`);

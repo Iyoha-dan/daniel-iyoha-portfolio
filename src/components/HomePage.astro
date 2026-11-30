@@ -75,24 +75,7 @@ const personData = {
   <main id="main">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <div class="status-row">
-          <p class="status"><span class="dot" aria-hidden="true"></span>{person.openTo}</p>
-          <p class="local-time">Lagos <span aria-hidden="true">·</span> <time data-lagos-time></time></p>
-        </div>
-        <script is:inline>
-          // Live time in Lagos, filled before first paint and kept to the minute.
-          (() => {
-            const el = document.querySelector('[data-lagos-time]');
-            const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' });
-            const tick = () => {
-              const now = new Date();
-              el.textContent = fmt.format(now);
-              el.dateTime = now.toISOString();
-              setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
-            };
-            tick();
-          })();
-        </script>
+        <p class="status"><span class="dot" aria-hidden="true"></span>{person.openTo}</p>
         <p class="label hero-role"><span class="hero-name">{person.name}</span> · {person.role} · {person.location}</p>
         <h1 id="hero-title">
           {headStart}
@@ -348,18 +331,6 @@ const personData = {
     gap: clamp(32px, 5vw, 72px);
     align-items: center;
     padding-block: clamp(48px, 8vw, 112px) clamp(56px, 8vw, 104px);
-  }
-  .status-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-  }
-  .local-time {
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
   }
   .status {
     display: inline-flex;
