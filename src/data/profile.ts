@@ -175,11 +175,11 @@ export const projects: Project[] = [
   {
     slug: 'drewsvisualz',
     accent: '#2e5b44',
-    stat: 'In progress · client preview',
+    stat: 'Phone first · WhatsApp booking',
     group: 'web',
     kind: 'Photographer’s website',
     title: 'DREWSVISUALZ',
-    role: 'Designing and building the site (in progress)',
+    role: 'Designed and built the site',
     summary:
       'A Lagos photographer for portraits, graduations, weddings and events. His clients open links from WhatsApp on their phones, so the site is designed phone first and every button opens a WhatsApp chat with the shoot already named.',
     built: [
@@ -193,9 +193,8 @@ export const projects: Project[] = [
       'If the intro script never loads on mobile data, the page drops the intro instead of leaving the camera over the page',
     ],
     stack: ['HTML', 'CSS', 'JavaScript', 'Firebase Hosting'],
-    link: { href: 'https://drewsvisualz-preview.web.app', label: 'drewsvisualz-preview.web.app', preview: true },
+    link: { href: 'https://drewsvisualz.web.app', label: 'drewsvisualz.web.app' },
     shots: 'drewsvisualz',
-    note: 'In progress: this is the preview the client is reviewing, before launch.',
   },
   {
     slug: 'linkhut',

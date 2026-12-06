@@ -8,7 +8,7 @@ const sites = [
   { slug: 'wimika', url: 'https://wimika.ng' },
   { slug: 'ellanielos', url: 'https://ellanielos.com.ng' },
   { slug: 'chidinma', url: 'https://dinmajj.github.io' },
-  { slug: 'drewsvisualz', url: 'https://drewsvisualz-preview.web.app' },
+  { slug: 'drewsvisualz', url: 'https://drewsvisualz.web.app' },
 ];
 const only = process.argv[2];
 const views = [

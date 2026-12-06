@@ -113,11 +113,10 @@ export const caseStudies: Record<string, CaseStudy> = {
   },
 
   drewsvisualz: {
-    lede: 'A website for a Lagos photographer who shoots portraits, graduations, weddings, events and church. His clients book him on WhatsApp and open his links on their phones, so the site is built phone first around one action: book a shoot on WhatsApp. It is in progress; the link goes to the preview he is reviewing.',
+    lede: 'A website for a Lagos photographer who shoots portraits, graduations, weddings, events and church. His clients book him on WhatsApp and open his links on their phones, so the site is built phone first around one action: book a shoot on WhatsApp.',
     facts: [
-      { label: 'Role', value: 'Designing and building the site' },
+      { label: 'Role', value: 'Designed and built the site' },
       { label: 'Type', value: 'Photographer’s website, one page' },
-      { label: 'Status', value: 'Client preview, before launch' },
     ],
     sections: [
       {
@@ -130,7 +129,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         heading: 'What I built',
         list: [
           'Three design directions, each put online for him to try on his phone: studio backdrop paper, a gallery-first colour-block collage, and a warm cream-and-pine page with his photo framed on its own backdrop.',
-          'His first reaction to one of them was that it looked "so much like AI". That, and the fact that he also shoots weddings, events and church, changed the brief: plainer words, sentence case, and his whole range on the page. He picked the warm, photo-led direction, now the only preview.',
+          'His first reaction to one of them was that it looked "so much like AI". That, and the fact that he also shoots weddings, events and church, changed the brief: plainer words, sentence case, and his whole range on the page. He picked the warm, photo-led direction, which is now his live site.',
           'A camera intro: on the first visit the lens zooms in, the shutter fires and the shot lands in his hero photo. It plays once a visit, never for visitors who ask for reduced motion, and Skip or Escape cuts it short.',
           'Recent shoots open in a full-screen photo viewer, and every booking button opens WhatsApp with the shoot filled in.',
         ],

@@ -52,7 +52,7 @@ const deProjects: Record<string, Partial<Project>> = {
   },
   ellanielos: { kind: 'Website für ein kleines Unternehmen' },
   chidinma: { kind: 'Persönliches Portfolio · Datenanalystin' },
-  drewsvisualz: { kind: 'Website für einen Fotografen', stat: 'In Arbeit · Vorschau für den Kunden' },
+  drewsvisualz: { kind: 'Website für einen Fotografen', stat: 'Fürs Handy · Buchung per WhatsApp' },
   linkhut: { kind: 'QA School · Team-Testprogramm', stat: '63 Testfälle · 2 Bugs gemeldet' },
 };
 const deBugs: Record<string, string> = {
