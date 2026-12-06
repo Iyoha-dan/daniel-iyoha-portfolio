@@ -64,7 +64,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
           {
             p.link && (
               <div>
-                <dt class="label">Live</dt>
+                <dt class="label">{p.link.preview ? 'Preview' : 'Live'}</dt>
                 <dd>
                   <a href={p.link.href} {...external}>
                     {p.link.label} <span aria-hidden="true">↗</span>

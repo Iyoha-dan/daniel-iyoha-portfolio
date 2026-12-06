@@ -112,6 +112,40 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
   },
 
+  drewsvisualz: {
+    lede: 'A website for a Lagos photographer who shoots portraits, graduations, weddings, events and church. His clients book him on WhatsApp and open his links on their phones, so the site is built phone first around one action: book a shoot on WhatsApp. It is in progress; the link goes to the preview he is reviewing.',
+    facts: [
+      { label: 'Role', value: 'Designing and building the site' },
+      { label: 'Type', value: 'Photographer’s website, one page' },
+      { label: 'Status', value: 'Client preview, before launch' },
+    ],
+    sections: [
+      {
+        heading: 'The brief',
+        paragraphs: [
+          'Charles Onyebuchi Andrew (DREWSVISUALZ) travels to his clients; there is no studio to visit. He prices each shoot on request, so the site never shows prices: every button opens a WhatsApp chat with the kind of shoot already written in.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          'Three design directions, each put online for him to try on his phone: studio backdrop paper, a gallery-first colour-block collage, and a warm cream-and-pine page with his photo framed on its own backdrop.',
+          'His first reaction to one of them was that it looked "so much like AI". That, and the fact that he also shoots weddings, events and church, changed the brief: plainer words, sentence case, and his whole range on the page. He picked the warm, photo-led direction, now the only preview.',
+          'A camera intro: on the first visit the lens zooms in, the shutter fires and the shot lands in his hero photo. It plays once a visit, never for visitors who ask for reduced motion, and Skip or Escape cuts it short.',
+          'Recent shoots open in a full-screen photo viewer, and every booking button opens WhatsApp with the shoot filled in.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          'Phone first: his clients open his links inside WhatsApp, so the phone view is the first impression.',
+          'Tested with the intro script missing, as on a dropped mobile connection: the page removes the intro on load instead of leaving the camera over the page.',
+          'Every WhatsApp button checked for the right number and the right shoot in the message.',
+        ],
+      },
+    ],
+  },
+
   'moneyguard-launch': {
     lede: 'MoneyGuard is an embedded cyber-fraud protection product for banking customers. Before the consumer app went to the app store, I tested every core journey end to end and supported security and abuse testing ahead of the public launch.',
     facts: [

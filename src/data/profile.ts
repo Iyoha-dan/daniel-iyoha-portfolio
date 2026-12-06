@@ -43,7 +43,8 @@ export type Project = {
   scores?: { date: string; values: Score[] };
   outcome?: string;
   stack?: string[];
-  link?: { href: string; label: string };
+  // preview: the site isn't launched yet, so the project page labels the link "Preview", not "Live".
+  link?: { href: string; label: string; preview?: boolean };
   // Screenshot slugs in src/assets/work (desktop + mobile).
   shots?: string;
   shotLabel?: string;
@@ -170,6 +171,31 @@ export const projects: Project[] = [
     stack: ['Astro', 'GitHub Pages', 'GitHub Actions', 'Playwright'],
     link: { href: 'https://dinmajj.github.io', label: 'dinmajj.github.io' },
     shots: 'chidinma',
+  },
+  {
+    slug: 'drewsvisualz',
+    accent: '#2e5b44',
+    stat: 'In progress · client preview',
+    group: 'web',
+    kind: 'Photographer’s website',
+    title: 'DREWSVISUALZ',
+    role: 'Designing and building the site (in progress)',
+    summary:
+      'A Lagos photographer for portraits, graduations, weddings and events. His clients open links from WhatsApp on their phones, so the site is designed phone first and every button opens a WhatsApp chat with the shoot already named.',
+    built: [
+      'Three design directions, each built and put online for him to compare on his phone; he picked the warm, photo-led one',
+      'A camera intro: the lens zooms in and the shutter fires onto his hero photo, once a visit',
+      'Every booking button opens WhatsApp with the shoot filled in',
+      'Recent shoots open in a full-screen photo viewer',
+    ],
+    checked: [
+      'Checked phone first, because his clients open links inside WhatsApp',
+      'If the intro script never loads on mobile data, the page drops the intro instead of leaving the camera over the page',
+    ],
+    stack: ['HTML', 'CSS', 'JavaScript', 'Firebase Hosting'],
+    link: { href: 'https://drewsvisualz-preview.web.app', label: 'drewsvisualz-preview.web.app', preview: true },
+    shots: 'drewsvisualz',
+    note: 'In progress: this is the preview the client is reviewing, before launch.',
   },
   {
     slug: 'linkhut',
