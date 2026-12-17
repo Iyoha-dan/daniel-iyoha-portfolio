@@ -140,6 +140,7 @@ export const caseStudies: Record<string, CaseStudy> = {
           'Phone first: his clients open his links inside WhatsApp, so the phone view is the first impression.',
           'Tested with the intro script missing, as on a dropped mobile connection: the page removes the intro on load instead of leaving the camera over the page.',
           'Every WhatsApp button checked for the right number and the right shoot in the message.',
+          'Measured on the live site with Lighthouse, on mobile. A first run scored 84 for performance and 91 for accessibility; I cut the page\'s blocking styles and fonts, sized photos for phones and fixed the contrast and screen-reader issues, then measured again.',
         ],
       },
     ],

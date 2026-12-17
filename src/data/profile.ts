@@ -175,7 +175,7 @@ export const projects: Project[] = [
   {
     slug: 'drewsvisualz',
     accent: '#2e5b44',
-    stat: 'Phone first · WhatsApp booking',
+    stat: 'Lighthouse 94 · 100 · 100 · 100',
     group: 'web',
     kind: 'Photographer’s website',
     title: 'DREWSVISUALZ',
@@ -192,6 +192,15 @@ export const projects: Project[] = [
       'Checked phone first, because his clients open links inside WhatsApp',
       'If the intro script never loads on mobile data, the page drops the intro instead of leaving the camera over the page',
     ],
+    scores: {
+      date: 'Dec 2026',
+      values: [
+        { label: 'Performance', value: 94 },
+        { label: 'Accessibility', value: 100 },
+        { label: 'Best practices', value: 100 },
+        { label: 'SEO', value: 100 },
+      ],
+    },
     stack: ['HTML', 'CSS', 'JavaScript', 'Firebase Hosting'],
     link: { href: 'https://drewsvisualz.web.app', label: 'drewsvisualz.web.app' },
     shots: 'drewsvisualz',
