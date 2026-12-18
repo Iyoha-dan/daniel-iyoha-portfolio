@@ -15,25 +15,24 @@ test.describe('home', () => {
     await expect(page).toHaveTitle(/Daniel Iyoha/);
   });
 
-  test('lists every project once, each with a proof figure', async ({ page }) => {
-    const tiles = page.locator('[data-work-list] [data-tile]');
-    await expect(tiles).toHaveCount(projects.length);
+  test('lists every project once, with what was built and what was checked', async ({ page }) => {
+    const rows = page.locator('[data-work-list] [data-row]');
+    await expect(rows).toHaveCount(projects.length);
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const [i, p] of projects.entries()) {
-      await expect(tiles.nth(i).locator('.card-title')).toHaveText(p.title);
-      if (p.stat) await expect(tiles.nth(i).locator('.card-stat')).toHaveText(p.stat);
-      // The name comes from the card's own text (no aria-label to drift from what's on screen):
-      // screen readers hear the title first, then the kind of work and the proof.
-      await expect(tiles.nth(i)).not.toHaveAttribute('aria-label');
-      const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      // (Browsers put a space around each grid item, so allow it around the punctuation.)
-      await expect(tiles.nth(i)).toHaveAccessibleName(new RegExp(`^${esc(p.title)}\\s*,\\s*${esc(p.kind)}\\s*\\.\\s`));
-      // The proof is spoken in words (the visual reports are hidden from screen readers).
-      if (p.scores) await expect(tiles.nth(i)).toHaveAccessibleName(new RegExp(`performance ${p.scores.values[0].value}`));
-      if (p.results) await expect(tiles.nth(i)).toHaveAccessibleName(new RegExp(`${p.results.failed} failed`));
-      if (caseStudies[p.slug]) {
-        await expect(tiles.nth(i)).toHaveAccessibleName(/Case study$/);
-        await expect(tiles.nth(i).locator('.card-cta')).toHaveText(/Case study/);
-      }
+      const row = rows.nth(i);
+      await expect(row.locator('.row-title')).toHaveText(p.title);
+      // Plain words, not "Lighthouse 93 · 96 · 96 · 100": two scores anyone can read.
+      if (p.scores) await expect(row.locator('[data-proof]')).toHaveText(`Speed ${p.scores.values[0].value} · Accessibility ${p.scores.values[1].value}`);
+      // The row's button is named by its own text (no aria-label to drift from what's on screen):
+      // the title first, then the kind of work. (Browsers put a space around grid items.)
+      const btn = row.locator('[data-row-btn]');
+      await expect(btn).not.toHaveAttribute('aria-label');
+      await expect(btn).toHaveAccessibleName(new RegExp(`^${esc(p.title)}\\s*,\\s*${esc(p.kind)}\\s*\\.`));
+      // The panel speaks the proof in words (the visual reports are hidden from screen readers).
+      if (p.scores) await expect(row.locator('.side .sr-only')).toContainText(`Performance ${p.scores.values[0].value}`);
+      if (p.results) await expect(row.locator('.side .sr-only')).toContainText(`${p.results.failed} failed`);
+      if (caseStudies[p.slug]) await expect(row.locator('[data-cta]')).toHaveAttribute('href', `/work/${p.slug}`);
     }
   });
 
@@ -303,6 +302,7 @@ test.describe('links', () => {
       'href',
       'https://github.com/Iyoha-dan/daniel-iyoha-portfolio/blob/main/tests/site.spec.ts',
     );
+    await expect(page.locator('.foot')).toContainText('Tested with Playwright: read the tests');
   });
 
   test('every CV button leads to the CV page, which offers the PDF', async ({ page, request }) => {
@@ -350,97 +350,114 @@ test.describe('accessibility', () => {
 });
 
 test.describe('work index', () => {
-  const tiles = (page) => page.locator('[data-work-list] [data-tile]');
-  const item = (page, i: number) => page.locator(`[data-work-list] li[data-index="${i}"]`);
+  const rows = (page) => page.locator('[data-work-list] [data-row]');
+  const row = (page, slug: string) => page.locator(`[data-work-list] [data-row][data-slug="${slug}"]`);
+  const btn = (page, slug: string) => row(page, slug).locator('[data-row-btn]');
+  const openRow = async (page, slug: string) => {
+    if ((await btn(page, slug).getAttribute('aria-expanded')) !== 'true') await btn(page, slug).click();
+    await expect(btn(page, slug)).toHaveAttribute('aria-expanded', 'true');
+  };
+  const order = (page) => rows(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.slug));
   const desktop = async (page) => {
-    // Tall enough to show the whole Work section, so nothing scrolls under the mouse mid-test.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.locator('#work').scrollIntoViewIfNeeded();
   };
+  const [first, second] = projects;
 
   test('every project opens its case study', async ({ page }) => {
-    for (const tile of await tiles(page).all()) {
-      const href = (await tile.getAttribute('href'))!;
-      if (href.startsWith('#')) await expect(page.locator(href)).toHaveCount(1);
-      else expect((await page.request.get(href)).ok()).toBe(true);
+    for (const a of await page.locator('[data-work-list] [data-cta]').all()) {
+      expect((await page.request.get((await a.getAttribute('href'))!)).ok()).toBe(true);
     }
   });
 
-  test('desktop: pointing at a panel opens it, and clicking the open panel opens the page', async ({ page }) => {
+  test('one row is open at a time, and clicking the open row closes it', async ({ page }) => {
     await desktop(page);
-    await expect(item(page, 0)).toHaveAttribute('data-active', '');
-    await tiles(page).nth(2).hover();
-    await expect(item(page, 2)).toHaveAttribute('data-active', '');
-    await expect(page.locator('[data-work-list] li[data-active]')).toHaveCount(1);
-    // The open panel is the wide one.
-    await expect
-      .poll(async () => (await item(page, 2).boundingBox())!.width / (await item(page, 0).boundingBox())!.width)
-      .toBeGreaterThan(3);
-    const target = (await tiles(page).nth(2).getAttribute('href'))!;
-    await tiles(page).nth(2).click();
-    await expect(page).toHaveURL((url) => url.pathname === target);
+    await expect(btn(page, first.slug)).toHaveAttribute('aria-expanded', 'true');
+    await expect(row(page, first.slug).locator('[data-cta]')).toBeVisible();
+    await btn(page, second.slug).click();
+    await expect(btn(page, second.slug)).toHaveAttribute('aria-expanded', 'true');
+    await expect(btn(page, first.slug)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
+    // A closed row's links are out of reach, not just squeezed to zero height.
+    await expect(row(page, first.slug).locator('[data-cta]')).toBeHidden();
+    await btn(page, second.slug).click();
+    await expect(page.locator('[data-row][data-open]')).toHaveCount(0);
   });
 
-  test('desktop: a tap on a closed panel opens it first, without leaving the page', async ({ page }) => {
+  test('the open row runs its checks and lands on the real results', async ({ page }) => {
     await desktop(page);
-    // A touch screen has no hover: the click arrives on its own.
-    await tiles(page).nth(4).dispatchEvent('click');
-    await expect(item(page, 4)).toHaveAttribute('data-active', '');
-    await expect(page).toHaveURL((url) => url.pathname === '/');
-  });
-
-  test('the open card runs its checks and lands on the real results', async ({ page }) => {
-    await desktop(page);
-    for (const [i, p] of projects.entries()) {
-      await tiles(page).nth(i).hover();
-      const card = page.locator(`[data-card="${i}"]`);
-      await expect(card).toHaveClass(/is-running/);
-      const counters = card.locator('[data-count]');
+    for (const p of projects) {
+      await openRow(page, p.slug);
+      const body = row(page, p.slug).locator('[data-panel]');
+      await expect(body).toHaveClass(/is-running/);
+      const counters = body.locator('[data-count]');
       // Every number counts up to the figure in profile.ts, never past it or short of it.
       for (const el of await counters.all()) await expect(el).toHaveText((await el.getAttribute('data-count'))!);
       if (p.scores) await expect(counters).toHaveText(p.scores.values.map((s) => String(s.value)));
       if (p.results) await expect(counters).toHaveText([String(p.results.passed + p.results.failed)]);
-      if (!p.results && p.checks) await expect(card.locator('.summary')).toHaveText(`${p.checks.length}/${p.checks.length} ${p.checksLabel!.toLowerCase()}`);
+      if (!p.results && p.checks) await expect(body.locator('.summary')).toHaveText(`${p.checks.length}/${p.checks.length} ${p.checksLabel!.toLowerCase()}`);
     }
   });
 
   test('with reduced motion the results show at once, without a replay', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await desktop(page);
-    const i = projects.findIndex((p) => p.results);
-    await tiles(page).nth(i).hover();
-    await expect(item(page, i)).toHaveAttribute('data-active', '');
-    const card = page.locator(`[data-card="${i}"]`);
-    await expect(card).not.toHaveClass(/is-running/);
-    const p = projects[i];
-    await expect(card.locator('[data-count]')).toHaveText(String(p.results!.passed + p.results!.failed));
+    const p = projects.find((q) => q.results)!;
+    await openRow(page, p.slug);
+    const body = row(page, p.slug).locator('[data-panel]');
+    await expect(body).not.toHaveClass(/is-running/);
+    await expect(body.locator('[data-count]')).toHaveText(String(p.results!.passed + p.results!.failed));
   });
 
-  test('keyboard focus opens a panel too', async ({ page }) => {
+  test('arrow keys move between rows, Enter opens one', async ({ page }) => {
     await desktop(page);
-    await tiles(page).nth(3).focus();
-    await expect(item(page, 3)).toHaveAttribute('data-active', '');
+    await btn(page, first.slug).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(btn(page, second.slug)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(btn(page, second.slug)).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ArrowUp');
+    await expect(btn(page, first.slug)).toBeFocused();
   });
 
-  test('phones: a swipeable carousel with dots, one card in focus', async ({ page }) => {
+  test('"Show first" puts the matching work on top and never hides any', async ({ page }) => {
+    await desktop(page);
+    const picks = hireRoutes.find((r) => r.id === 'tester')!.picks.map((k) => k.slug).filter((s) => projects.some((p) => p.slug === s));
+    await page.locator('[data-lens="tester"]').click();
+    await expect(page.locator('[data-lens="tester"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-lens="all"]')).toHaveAttribute('aria-pressed', 'false');
+    const now = await order(page);
+    expect(now.slice(0, picks.length)).toEqual(picks);
+    expect([...now].sort()).toEqual(projects.map((p) => p.slug).sort());
+    await expect(btn(page, picks[0])).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[data-lens-status]')).toHaveText('Showing testing first');
+    await page.locator('[data-lens="all"]').click();
+    expect(await order(page)).toEqual(projects.map((p) => p.slug));
+  });
+
+  test('a pick in the Hiring? menu reorders the work too', async ({ page }) => {
+    const picks = hireRoutes.find((r) => r.id === 'developer')!.picks.map((k) => k.slug).filter((s) => projects.some((p) => p.slug === s));
+    await page.getByRole('button', { name: 'Hiring?' }).click();
+    await page.getByRole('radio', { name: 'A web developer' }).check();
+    await expect(page.locator('[data-lens="developer"]')).toHaveAttribute('aria-pressed', 'true');
+    expect((await order(page))[0]).toBe(picks[0]);
+  });
+
+  test('phones: the same rows, stacked, with nothing sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    const list = page.locator('[data-work-list]');
-    await list.scrollIntoViewIfNeeded();
-    // The cards scroll sideways inside the section, never the page.
-    expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await page.locator('#work').scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    await expect(page.locator('[data-track-count]')).toHaveText(`1 / ${projects.length}`);
-    // The first card starts in the middle of the screen, like every other card.
-    const first = (await item(page, 0).boundingBox())!;
-    expect(Math.abs(first.x + first.width / 2 - 195)).toBeLessThan(3);
-    for (const tile of await tiles(page).all()) await expect(tile.locator('.card')).toHaveCSS('height', /^4[0-9]{2}px$/);
-    await page.locator('[data-dot="3"]').click();
-    await expect(item(page, 3)).toHaveAttribute('data-active', '');
-    await expect(page.locator('[data-track-count]')).toHaveText(`4 / ${projects.length}`);
-    await expect(page.locator('[data-dot="3"]')).toHaveAttribute('aria-current', 'true');
+    // Every row is a full-width tap target, and the "Show first" buttons are big enough to tap.
+    for (const b of await rows(page).locator('[data-row-btn]').all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThan(340);
+    }
+    for (const b of await page.locator('[data-lens]').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const p = projects[3];
-    if (p.scores) await expect(page.locator('[data-card="3"] [data-count]')).toHaveText(p.scores.values.map((s) => String(s.value)));
+    await btn(page, p.slug).click();
+    await expect(row(page, p.slug).locator('[data-cta]')).toBeVisible();
   });
 });
 
@@ -523,7 +540,7 @@ test.describe('project pages', () => {
   }
 
   test('every work row opens a case study page', async ({ page }) => {
-    const hrefs = await page.locator('[data-work-list] [data-tile]').evaluateAll((rows) => rows.map((r) => r.getAttribute('href')));
+    const hrefs = await page.locator('[data-work-list] [data-cta]').evaluateAll((links) => links.map((a) => a.getAttribute('href')));
     expect(hrefs.filter((h) => h?.startsWith('/work/'))).toHaveLength(withPages.length);
   });
 
@@ -616,8 +633,7 @@ test.describe('dark theme', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.reload();
     for (const p of projects.filter((q) => !q.accent)) {
-      const i = projects.indexOf(p);
-      const bg = await page.locator('[data-work-list] [data-tile]').nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+      const bg = await page.locator(`[data-row][data-slug="${p.slug}"] .stage`).evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(bg).toBe('rgb(43, 110, 79)');
     }
   });
@@ -706,7 +722,7 @@ test.describe('german pages', () => {
     await page.getByRole('radio', { name: 'Eine Firmen-Website' }).check();
     await expect(page.locator('[data-route="business"] li a').first()).toHaveAttribute('href', '/de/websites');
     // Case studies are English, and say so.
-    await expect(page.locator('[data-work-list] .card-cta').first()).toContainText('(EN)');
+    await expect(page.locator('[data-work-list] [data-cta]').first()).toContainText('(EN)');
   });
 
   test('the German headline fits its column at every width', async ({ page }) => {
@@ -952,6 +968,28 @@ test.describe('3D desk', () => {
     }
   });
 
+  test('a shared link to an object marks its card in list view', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('desk-view', 'list'));
+    await page.goto('/desk#jar');
+    await expect(page.locator('#desk-jar')).toHaveAttribute('data-open', '');
+    await expect(page.locator('#desk-jar')).toBeInViewport();
+  });
+
+  test('the view is settled before the page paints, so nothing jumps', async ({ page }) => {
+    await page.goto('/desk');
+    const cls = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let total = 0;
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) total += e.value;
+          }).observe({ type: 'layout-shift', buffered: true });
+          setTimeout(() => done(total), 1500);
+        }),
+    );
+    expect(cls).toBeLessThan(0.1);
+  });
+
   test.describe('in 3D', () => {
     test.beforeEach(async ({ page }) => {
       await page.goto('/desk');
@@ -960,12 +998,13 @@ test.describe('3D desk', () => {
     });
 
     test('picking an object opens its project, and Escape goes back to the whole desk', async ({ page }) => {
-      const camera = page.getByRole('button', { name: /Camera$/ });
+      const camera = page.getByRole('button', { name: /DREWSVISUALZ \(camera\)/ });
       await camera.click();
       await expect(camera).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#desk-camera')).toBeVisible();
       await expect(page.locator('#desk-camera h2')).toHaveText('DREWSVISUALZ');
       await expect(page).toHaveURL(/#camera$/);
+      await expect(page.locator('[data-desk-status]')).toHaveText(/^Opened DREWSVISUALZ/);
       await page.keyboard.press('Escape');
       await expect(page.locator('#desk-camera')).toBeHidden();
       await expect(camera).toHaveAttribute('aria-pressed', 'false');
@@ -973,9 +1012,34 @@ test.describe('3D desk', () => {
       await expect(page).toHaveURL(/\/desk$/);
     });
 
+    test('Escape still steps back when focus has left the object list', async ({ page }) => {
+      await page.getByRole('button', { name: /DREWSVISUALZ/ }).click();
+      // A click on the page (or the canvas) leaves focus on <body>, outside the desk.
+      await page.getByRole('heading', { level: 1 }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#desk-camera')).toBeHidden();
+    });
+
+    test('a click on empty space steps back to the whole desk', async ({ page }) => {
+      await page.getByRole('button', { name: /DREWSVISUALZ/ }).click();
+      await expect(page.locator('#desk-camera')).toBeVisible();
+      // Below the desk's front edge, in the bottom right corner of the close-up, is open floor.
+      const canvas = page.locator('[data-scene] canvas');
+      const { width, height } = (await canvas.boundingBox())!;
+      await canvas.click({ position: { x: width - 6, y: height - 6 } });
+      await expect(page.locator('#desk-camera')).toBeHidden();
+      await expect(page).toHaveURL(/\/desk$/);
+    });
+
+    test('the object list is one Tab stop, so the open project comes straight after it', async ({ page }) => {
+      await page.getByRole('button', { name: /DREWSVISUALZ/ }).click();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#desk-camera').getByRole('link').first()).toBeFocused();
+    });
+
     test('only one project shows at a time', async ({ page }) => {
-      await page.getByRole('button', { name: /Monitor$/ }).click();
-      await page.getByRole('button', { name: /Phone$/ }).click();
+      await page.getByRole('button', { name: /wimika\.ng/ }).click();
+      await page.getByRole('button', { name: /MoneyGuard/ }).click();
       await expect(page.locator('[data-panel][data-open]')).toHaveCount(1);
       await expect(page.locator('[data-panel][data-open] h2')).toHaveText('MoneyGuard app launch');
     });
@@ -998,7 +1062,7 @@ test.describe('3D desk', () => {
 
     test('the lamp switches the whole site between light and dark', async ({ page }) => {
       const root = page.locator('html');
-      await page.getByRole('button', { name: /Lamp$/ }).click();
+      await page.getByRole('button', { name: /Light or dark/ }).click();
       const before = (await root.getAttribute('data-theme')) ?? 'unset';
       await page.getByRole('button', { name: 'Switch the light' }).click();
       await expect(root).not.toHaveAttribute('data-theme', before);
@@ -1022,7 +1086,7 @@ test.describe('3D desk', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       test.skip((await page.locator('[data-desk]').getAttribute('data-view')) !== '3d', 'this browser has no WebGL');
-      await page.getByRole('button', { name: /Bug jar$/ }).click();
+      await page.getByRole('button', { name: /Linkhut QA/ }).click();
       const sheet = page.locator('#desk-jar');
       const box = (await sheet.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(780 + 1); // pinned to the bottom of the screen

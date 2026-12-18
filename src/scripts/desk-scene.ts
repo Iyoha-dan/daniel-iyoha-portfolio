@@ -6,6 +6,7 @@
 // So +X runs right along the desk, +Z towards the visitor, and the desk top sits at Y = 0.
 import {
   AmbientLight,
+  Box3,
   BoxGeometry,
   Color,
   CylinderGeometry,
@@ -14,6 +15,7 @@ import {
   HemisphereLight,
   IcosahedronGeometry,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -50,7 +52,8 @@ type Options = {
   names: Record<string, string>;
   reduceMotion: boolean;
   dark: boolean;
-  onPick(id: string): void;
+  // null: a click on empty space or the bare desk.
+  onPick(id: string | null): void;
 };
 
 // ---------- shape helpers, in desk units ----------
@@ -157,17 +160,17 @@ function build(id: string): Built {
       break;
     }
     case 'camera': {
-      box(g, 165, 18, 0, 22, 12, 14, { color: '#2e5b44' });
-      box(g, 167, 20, 14, 6, 5, 3, { color: INK });
+      box(g, 150, 18, 0, 22, 12, 14, { color: '#2e5b44' });
+      box(g, 152, 20, 14, 6, 5, 3, { color: INK });
       const lens = new Mesh(new CylinderGeometry(0.42, 0.46, 0.8, 12), material({ color: INK }));
       lens.rotation.x = Math.PI / 2;
-      lens.position.set((176 - 100) * S, 7 * S, (34 - 55) * S);
+      lens.position.set((161 - 100) * S, 7 * S, (34 - 55) * S);
       g.add(shadowy(lens));
       const glass = new Mesh(new CylinderGeometry(0.3, 0.3, 0.02, 12), material({ color: '#7fa8c9', emissive: '#7fa8c9', glow: 0.25, rough: 0.2 }));
       glass.rotation.x = Math.PI / 2;
-      glass.position.set((176 - 100) * S, 7 * S, (38 - 55) * S + 0.02);
+      glass.position.set((161 - 100) * S, 7 * S, (38 - 55) * S + 0.02);
       g.add(glass);
-      [cx, cy, top] = [176, 24, 20];
+      [cx, cy, top] = [161, 24, 20];
       break;
     }
     case 'chart': {
@@ -240,10 +243,13 @@ export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'chart', 'jar', 
 export function createDesk(o: Options): DeskScene {
   const { container, tag } = o;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Flat low-poly shapes stay crisp at 1.5x; on phones that's far fewer pixels to draw.
+  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
+  // Shadows are redrawn only when something on the desk moves (see the loop), not every frame.
+  renderer.shadowMap.autoUpdate = false;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   container.prepend(renderer.domElement);
 
@@ -262,14 +268,14 @@ export function createDesk(o: Options): DeskScene {
   sun.shadow.radius = 4;
   const lampLight = new PointLight('#ffd98a', 0, 14, 1.6);
   lampLight.position.set((178 - 100) * S, 3.7, (10 - 55) * S + 0.2);
-  lampLight.castShadow = true;
-  lampLight.shadow.mapSize.set(512, 512);
+  // No shadows from the lamp: a point light's shadow costs six extra passes.
   scene.add(hemi, ambient, sun, lampLight);
 
   // ---------- desk ----------
   const desk = new Group();
   [[4, 4], [190, 4], [4, 100], [190, 100]].forEach(([x, y]) => box(desk, x, y, -64, 6, 6, 58, { color: '#b9b29f' }));
-  box(desk, 0, 0, -6, 200, 110, 6, { color: '#e7e1cf' }).castShadow = false;
+  // The top blocks the sun, so things on the desk only shadow the desk, not the floor below.
+  box(desk, 0, 0, -6, 200, 110, 6, { color: '#e7e1cf' });
   const floor = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.14 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -6.4;
@@ -283,19 +289,49 @@ export function createDesk(o: Options): DeskScene {
     items.set(id, { ...b, lift: 0, liftTo: 0, drop: o.reduceMotion ? 0 : 1 });
     scene.add(b.group);
   }
-  const pickables = [...items.values()].map((i) => i.group);
+
+  // Invisible, slightly larger boxes take the clicks, so small things (the phone, the mug) are
+  // easier to hit, more so on touch screens.
+  const pad = matchMedia('(pointer: coarse)').matches ? 0.45 : 0.2;
+  const hitMaterial = new MeshBasicMaterial();
+  const hitBoxes = [...items.entries()].map(([id, it]) => {
+    const b = new Box3().setFromObject(it.group).expandByScalar(pad);
+    const size = b.getSize(new Vector3());
+    const m = new Mesh(new BoxGeometry(size.x, size.y, size.z), hitMaterial);
+    b.getCenter(m.position);
+    m.userData.id = id;
+    m.updateMatrixWorld();
+    return m;
+  });
+
+  let dirty = true; // something changed since the last frame
+  let shadowsDirty = true; // something on the desk moved
+  const wake = () => (dirty = true);
 
   // Arrival: each object drops onto the desk with a little bounce, one after another.
-  if (!o.reduceMotion) {
+  function arrive() {
+    if (o.reduceMotion) return;
     DESK_IDS.forEach((id, i) => {
       const it = items.get(id)!;
       it.group.visible = false;
       setTimeout(() => {
         it.group.visible = true;
         // The spring overshoots below 0; clamping it there turns the overshoot into a bounce.
-        animate(1, 0, { type: 'spring', stiffness: 260, damping: 14, mass: 0.9, onUpdate: (v) => (it.drop = Math.max(0, v)) });
-      }, 250 + i * 90);
+        animate(1, 0, {
+          type: 'spring',
+          stiffness: 260,
+          damping: 14,
+          mass: 0.9,
+          onUpdate: (v) => {
+            it.drop = Math.max(0, v);
+            dirty = shadowsDirty = true;
+          },
+        });
+      }, 150 + i * 90);
     });
+    // The camera arrives from higher up and further away.
+    cam.pos.copy(restTarget).add(new Vector3(0.2, 1, 0.35).normalize().multiplyScalar(restDistance * 1.25));
+    glideTo(restPos(), restTarget, 1.6);
   }
 
   // ---------- camera ----------
@@ -316,6 +352,8 @@ export function createDesk(o: Options): DeskScene {
     if (o.reduceMotion) {
       cam.pos.copy(pos);
       cam.target.copy(target);
+      if (lastPointer) hovered = hitAt(lastPointer.x, lastPointer.y);
+      dirty = true;
       return;
     }
     from.pos.copy(cam.pos);
@@ -329,8 +367,14 @@ export function createDesk(o: Options): DeskScene {
       onUpdate: (t) => {
         cam.pos.lerpVectors(from.pos, to.pos, t);
         cam.target.lerpVectors(from.target, to.target, t);
+        dirty = true;
       },
-      onComplete: () => (gliding = false),
+      onComplete: () => {
+        gliding = false;
+        // The view moved under a still mouse: check what it points at now.
+        if (lastPointer) hovered = hitAt(lastPointer.x, lastPointer.y);
+        dirty = true;
+      },
     });
   }
 
@@ -356,8 +400,9 @@ export function createDesk(o: Options): DeskScene {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Narrow screens step back so the whole desk fits across.
-    restDistance = 33 * Math.max(1, 1.35 / camera.aspect);
+    restDistance = 33 * Math.max(1, 1.25 / camera.aspect);
     camera.updateProjectionMatrix();
+    dirty = true;
     if (focused) return;
     // At rest: move to the new resting spot (or make a glide that's under way end there).
     if (gliding) to.pos.copy(restPos());
@@ -367,12 +412,6 @@ export function createDesk(o: Options): DeskScene {
   ro.observe(container);
   resize();
 
-  // Arrive from higher up and further away.
-  if (!o.reduceMotion) {
-    cam.pos.copy(restTarget).add(new Vector3(0.2, 1, 0.35).normalize().multiplyScalar(restDistance * 1.25));
-    glideTo(restPos(), restTarget, 1.6);
-  }
-
   // ---------- pointer ----------
   const ray = new Raycaster();
   const ndc = new Vector2();
@@ -381,24 +420,31 @@ export function createDesk(o: Options): DeskScene {
   let hovered: string | null = null;
   let previewed: string | null = null;
 
-  function hit(e: PointerEvent): string | null {
+  let lastPointer: { x: number; y: number } | null = null;
+
+  function hitAt(x: number, y: number): string | null {
     const r = renderer.domElement.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const found = ray.intersectObjects(pickables, true)[0];
+    const found = ray.intersectObjects(hitBoxes, false)[0];
     return (found?.object as Object3D | undefined)?.userData.id ?? null;
   }
+  const hit = (e: PointerEvent) => hitAt(e.clientX, e.clientY);
 
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') {
       const r = container.getBoundingClientRect();
       driftTo.set(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
+      lastPointer = { x: e.clientX, y: e.clientY };
       hovered = hit(e);
+      dirty = true;
       renderer.domElement.style.cursor = hovered ? 'pointer' : '';
     }
   };
   const onLeave = () => {
     hovered = null;
+    lastPointer = null;
+    dirty = true;
     driftTo.set(0, 0);
     renderer.domElement.style.cursor = '';
   };
@@ -408,8 +454,7 @@ export function createDesk(o: Options): DeskScene {
   const onUp = (e: PointerEvent) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
     down = null;
-    const id = hit(e);
-    if (id) o.onPick(id);
+    o.onPick(hit(e));
   };
   renderer.domElement.addEventListener('pointermove', onMove);
   renderer.domElement.addEventListener('pointerleave', onLeave);
@@ -438,6 +483,7 @@ export function createDesk(o: Options): DeskScene {
         m.userData.k = k;
         m.emissiveIntensity = m.userData.baseGlow * k;
       });
+      dirty = true;
     };
     lightAnim?.stop();
     if (instant || o.reduceMotion) apply(1);
@@ -462,27 +508,45 @@ export function createDesk(o: Options): DeskScene {
   }
 
   // ---------- loop ----------
+  // Frames are drawn only while something changes (a glide, a drop, a lift, the camera drift,
+  // the light), so an idle desk costs nothing.
   let running = true;
   let visible = true;
   let raf = 0;
   const start = performance.now();
+  const up = new Vector3(0, 1, 0);
+  const right = new Vector3().crossVectors(up, restDir).normalize();
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     if (!visible || document.hidden) return;
     const t = (now - start) / 1000;
 
     // The camera leans a little towards the mouse.
-    if (!o.reduceMotion) drift.lerp(driftTo, 0.06);
-    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), restDir).normalize();
-    camera.position.copy(cam.pos).addScaledVector(right, drift.x * 0.9).add(new Vector3(0, -drift.y * 0.6, 0));
-    camera.lookAt(cam.target);
+    if (!o.reduceMotion && drift.distanceTo(driftTo) > 0.002) {
+      drift.lerp(driftTo, 0.06);
+      dirty = true;
+    }
 
     const active = hovered ?? previewed ?? focused;
     for (const [id, it] of items) {
       it.liftTo = id === active ? 1 : 0;
-      it.lift += (it.liftTo - it.lift) * (o.reduceMotion ? 1 : 0.18);
+      if (Math.abs(it.liftTo - it.lift) > 0.002) {
+        it.lift += (it.liftTo - it.lift) * (o.reduceMotion ? 1 : 0.18);
+        dirty = shadowsDirty = true;
+      }
+      // The bug only stirs while you look at its jar.
+      if (it.idle && id === active && !o.reduceMotion) {
+        it.idle(t);
+        dirty = shadowsDirty = true;
+      }
+    }
+    if (!dirty) return;
+    dirty = false;
+
+    camera.position.copy(cam.pos).addScaledVector(right, drift.x * 0.9).addScaledVector(up, -drift.y * 0.6);
+    camera.lookAt(cam.target);
+    for (const it of items.values()) {
       it.group.position.y = it.lift * 0.35 + it.drop * 9;
-      if (!o.reduceMotion) it.idle?.(t);
       const glow = it.lift * 0.1;
       it.group.traverse((obj) => {
         const m = (obj as Mesh).material as MeshStandardMaterial | undefined;
@@ -493,17 +557,35 @@ export function createDesk(o: Options): DeskScene {
       });
     }
     placeTag(hovered ?? previewed ?? null);
+    if (shadowsDirty) renderer.shadowMap.needsUpdate = true;
+    shadowsDirty = false;
     renderer.render(scene, camera);
   }
-  raf = requestAnimationFrame(frame);
+
+  // Compile the shaders first (off the main thread where the browser allows), then start: this
+  // keeps the first frames from freezing the page on a phone.
+  camera.position.copy(cam.pos);
+  camera.lookAt(cam.target);
+  renderer
+    .compileAsync(scene, camera)
+    .catch(() => {})
+    .then(() => {
+      if (!running) return;
+      arrive();
+      raf = requestAnimationFrame(frame);
+    });
 
   // Nothing renders while the desk is scrolled off screen.
-  const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+  const io = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    dirty = true;
+  });
   io.observe(container);
 
   return {
     focus(id) {
       focused = id;
+      dirty = true;
       if (id) {
         const view = focusView(id);
         glideTo(view.pos, view.target);
@@ -511,6 +593,7 @@ export function createDesk(o: Options): DeskScene {
     },
     preview(id) {
       previewed = id;
+      dirty = true;
     },
     setDark,
     destroy() {

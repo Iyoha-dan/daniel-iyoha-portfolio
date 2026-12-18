@@ -15,12 +15,31 @@ const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
 <Base title="My desk in 3D · Daniel Iyoha" description="Every object on my desk is a project. A small 3D scene built with Three.js and Motion, with every shape made in code.">
   <SiteHeader />
   <main id="main" class="desk" data-desk data-view="list">
+    <script is:inline>
+      // Pick the view before the page paints, so it doesn't jump from the list to the desk.
+      // data-webgl shows the List view switch; desk.ts falls back to the list if the 3D fails.
+      (() => {
+        const main = document.currentScript.parentElement;
+        try {
+          const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+          if (!gl) return;
+          gl.getExtension('WEBGL_lose_context')?.loseContext(); // only a test: hand the GPU back
+        } catch {
+          return;
+        }
+        main.dataset.webgl = '';
+        try {
+          if (localStorage.getItem('desk-view') === 'list') return;
+        } catch {}
+        main.dataset.view = '3d';
+      })();
+    </script>
     <div class="wrap desk-head">
       <div>
         <h1>Pick something up.</h1>
         <p class="desk-intro">Every object on my desk is a project. <span class="only-3d">Pick one to take a closer look.</span></p>
       </div>
-      <button type="button" class="btn btn-ghost view-toggle" data-view-toggle hidden aria-pressed="false">List view</button>
+      <button type="button" class="btn btn-ghost view-toggle" data-view-toggle aria-pressed="false">List view</button>
     </div>
 
     <div class="wrap desk-stage">
@@ -33,18 +52,19 @@ const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
           {
             deskItems.map((item, i) => (
               <li>
-                <button type="button" data-pick={item.id} aria-pressed="false" aria-controls={`desk-${item.id}`}>
-                  <span class="pick-n">{num(i)}</span> {item.object}
+                <button type="button" data-pick={item.id} data-tag-label={`${item.object} · ${item.short}`} aria-pressed="false" aria-controls={`desk-${item.id}`}>
+                  <span class="pick-n">{num(i)}</span> {item.short} <span class="sr-only">({item.object.toLowerCase()})</span>
                 </button>
               </li>
             ))
           }
         </ol>
           <p class="desk-hint label">
-            <span class="hint-mouse">Move your mouse to look around · Tab or ← → to move between objects · Esc to step back</span>
+            <span class="hint-mouse">Click anything on the desk · ← → to move between objects · Esc or a click on empty space to step back</span>
             <span class="hint-touch">Tap an object on the desk, or pick one from this list</span>
           </p>
       </nav>
+      <p class="sr-only" aria-live="polite" data-desk-status></p>
 
       <div class="desk-panels" data-panels>
         <section class="desk-panel desk-welcome only-3d" data-panel="" data-open aria-label="How to use the desk">
@@ -116,6 +136,9 @@ const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
     font-size: 1.1rem;
     color: var(--ink-2);
   }
+  .desk:not([data-webgl]) .view-toggle {
+    display: none;
+  }
   .view-toggle[aria-pressed='true'] {
     background: var(--ink);
     color: var(--paper);
@@ -139,6 +162,11 @@ const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--card);
+  }
+  /* List view: a link to one object (/desk#camera) marks its card. */
+  [data-view='list'] .desk-panel[data-open] {
+    border-color: var(--pass);
+    box-shadow: 0 0 0 2px var(--pass);
   }
   .desk-panel h2 {
     font-size: clamp(1.5rem, 2.6vw, 2rem);
@@ -265,6 +293,8 @@ const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
     list-style: none;
   }
   .desk-objects button {
+    /* Holds the hidden "(camera)" text, so it can't poke out of the sideways-scrolling row. */
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;

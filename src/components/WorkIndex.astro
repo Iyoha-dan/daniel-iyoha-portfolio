@@ -1,16 +1,16 @@
 ---
-// The homepage's Work section: one list of project links, laid out two ways.
-// Desktop (>960px): expanding panels. All five sit side by side in their brand colours; pointing
-//   at or tabbing to one widens it into the full card. The first tap on a touch screen opens a
-//   panel, the next follows the link.
-// Phones and tablets: a scroll-snap carousel. The phone's own swiping, one big card in focus,
-//   the next one peeking in, plus dots and a "1 / 5" count.
-// Either way the card in focus replays its checks (Lighthouse scores, release flows, the Linkhut
-// run), ending on the real figures from profile.ts. Prototypes compared in the "Work preview
-// options" artifact (Nov 2026).
+// The homepage's Work section: a ledger. Every project is one row with what was built and what was
+// checked side by side ("I build websites, then I try to break them", as a layout). A row opens in
+// place to show the screenshots, the checks and the links; one row is open at a time. Rows take the
+// same space at 6 projects or 20, and phones get the same pattern, stacked.
+// - "Show first" reorders the rows for the visitor (the same routes as the header's Hiring? menu);
+//   it never hides a project.
+// - The open row replays its checks (Lighthouse scores, release flows, the Linkhut run), ending on
+//   the real figures from profile.ts.
+// Options compared in the "Work layouts for desktop" canvas (Dec 2026): this is option E.
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
-import type { Project } from '../data/profile';
+import { hireRoutes, type Project } from '../data/profile';
 import { caseStudies } from '../data/case-studies';
 import { ui, type Lang } from '../i18n';
 
@@ -22,183 +22,274 @@ const { projects, lang = 'en' } = Astro.props;
 const t = ui[lang].work;
 
 const shots = import.meta.glob<{ default: ImageMetadata }>('../assets/work/*.jpg', { eager: true });
-const shot = (p: Project) => p.shots && shots[`../assets/work/${p.shots}-desktop.jpg`]?.default;
-// Projects with a case study open their own page; the rest jump to their section below.
-const href = (p: Project) => (caseStudies[p.slug] ? `/work/${p.slug}` : `#${p.slug}`);
-// The proof in words, for screen readers (the visual reports are aria-hidden). Each link's name
-// comes from its own visible text plus this, so what voice-control users see is what they can say.
-// Empty when the visible stat already says it plainly.
-const spokenProof = (p: Project) => {
-  if (p.scores)
-    return `${t.spokenScores}: ${p.scores.values.map((s) => `${s.label === 'SEO' || lang === 'de' ? s.label : s.label.toLowerCase()} ${s.value}`).join(', ')}`;
-  if (p.results) return t.spokenCases(p.results.label, p.results.passed + p.results.failed, p.results.passed, p.results.failed, p.bugs?.length ?? 0);
+const shot = (p: Project, size: 'desktop' | 'mobile') => p.shots && shots[`../assets/work/${p.shots}-${size}.jpg`]?.default;
+
+// The proof in plain words: two scores a non-developer can read, or the QA result.
+const total = (p: Project) => (p.results ? p.results.passed + p.results.failed : 0);
+const proof = (p: Project) => {
+  if (p.scores) return `${t.speed} ${p.scores.values[0].value} · ${t.access} ${p.scores.values[1].value}`;
+  if (p.results) return `${total(p).toLocaleString(lang)} ${t.testCases}`;
+  return p.stat ?? '';
+};
+const built = (p: Project) => p.builtBy ?? (p.stack ?? []).slice(0, 3).join(' · ');
+// Everything the aria-hidden reports show, in words.
+const spoken = (p: Project) => {
+  if (p.scores) return `${t.spokenScores}: ${p.scores.values.map((s) => `${s.label} ${s.value}`).join(', ')}`;
+  if (p.results) return t.spokenCases(p.results.label, total(p), p.results.passed, p.results.failed, p.bugs?.length ?? 0);
   if (p.checks) return `${t.summary(p.checks.length, p.checksLabel ?? 'checks')}: ${p.checks.join(', ')}`;
   return '';
 };
+
+// "Show first" orders: the matching Hiring? route's projects first, then the rest as listed.
+const lensOrders: Record<string, string[]> = { all: projects.map((p) => p.slug) };
+for (const r of hireRoutes) {
+  const first = r.picks.map((k) => k.slug).filter((s) => projects.some((p) => p.slug === s));
+  lensOrders[r.id] = [...first, ...projects.map((p) => p.slug).filter((s) => !first.includes(s))];
+}
+const lenses = (['all', 'tester', 'developer', 'business'] as const).filter((id) => lensOrders[id]);
+const LIMIT = 8;
 ---
 
-<section id="work" class="work-index wrap section-rule" aria-labelledby="work-title">
+<section
+  id="work"
+  class="work-index wrap section-rule"
+  aria-labelledby="work-title"
+  data-work
+  data-limit={LIMIT}
+  data-lenses={JSON.stringify(lensOrders)}
+  data-showing={JSON.stringify(Object.fromEntries(lenses.map((id) => [id, id === 'all' ? t.showingAll : t.showing(t.lenses[id])])))}
+>
   {/* The old Websites and QA sections lived here; links shared before still land on the work. */}
   <span id="websites" class="anchor" aria-hidden="true"></span>
   <span id="qa" class="anchor" aria-hidden="true"></span>
-  <div class="section-head" data-reveal>
-    <h2 id="work-title">{ui[lang].nav.work}</h2>
-    <p class="section-lede">
-      {t.lede}
-    </p>
-    <a class="desk-link" href="/desk" hreflang="en">{t.desk}</a>
+  <div class="work-head">
+    <div class="section-head" data-reveal>
+      <h2 id="work-title">{ui[lang].nav.work}</h2>
+      <p class="section-lede">{t.lede}</p>
+      <a class="desk-link" href="/desk" hreflang="en">{t.desk}</a>
+    </div>
+    <div class="lens" role="group" aria-labelledby="lens-label">
+      <span id="lens-label" class="lens-label">{t.lensLabel}:</span>
+      <div class="lens-opts">
+        {
+          lenses.map((id) => (
+            <button type="button" data-lens={id} aria-pressed={id === 'all' ? 'true' : 'false'}>
+              {t.lenses[id]}
+            </button>
+          ))
+        }
+      </div>
+      <p class="sr-only" aria-live="polite" data-lens-status></p>
+    </div>
   </div>
 
-  <ol class="track" data-work-list>
+  <div class="cols" aria-hidden="true">
+    <span>{t.cols.project}</span>
+    <span>{t.cols.built}</span>
+    <span>{t.cols.checked}</span>
+  </div>
+
+  <ol class="ledger" data-work-list>
     {
       projects.map((p, i) => {
-        const img = shot(p);
-        const proof = spokenProof(p);
+        const desk = shot(p, 'desktop');
+        const mob = shot(p, 'mobile');
+        const bugs = p.bugs?.length ? t.bugs(p.bugs.length) : '';
         return (
-          <li data-index={i}>
-            <a
-              class="tile"
-              href={href(p)}
-              data-tile
-              style={p.accent ? `--accent:${p.accent}` : undefined}
-            >
-              <span class="tile-label" aria-hidden="true">
-                <span class="tile-title">{p.title}</span>
-              </span>
-              <span class="card" data-card={i}>
-                <span class="card-top">
-                  {img ? (
-                    <>
-                      <Image src={img} alt="" widths={[480, 720, 1080]} sizes="(min-width: 961px) 640px, 82vw" class="card-shot" />
-                      {p.scores && (
-                        <span class="lh" aria-hidden="true">
-                          <span class="lh-cmd">$ lighthouse {p.link?.label ?? p.title}</span>
-                          {p.scores.values.map((s, k) => (
-                            <span class="lh-row step" style={`--i:${k}`}>
-                              <span class="mark" style={`--done:${k * 140 + 640}ms`}>
-                                <span class="pend">·</span>
-                                <span class="tick">✓</span>
-                              </span>
-                              <span class="lh-label">{s.label}</span>
-                              <span class="lh-score" data-count={s.value} data-at={k * 140 + 150} data-for="520">
-                                {s.value}
-                              </span>
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </>
+          <li
+            class="row"
+            data-row
+            data-slug={p.slug}
+            data-open={i === 0 ? '' : undefined}
+            data-more={i >= LIMIT ? '' : undefined}
+            style={`--accent:${p.accent ?? 'var(--qa-panel)'}`}
+          >
+            <h3 class="row-h">
+              <button
+                type="button"
+                class="row-btn"
+                id={`work-${p.slug}-btn`}
+                aria-expanded={i === 0 ? 'true' : 'false'}
+                aria-controls={`work-${p.slug}`}
+                data-row-btn
+              >
+                <span class="swatch" aria-hidden="true" />
+                <span class="thumb" aria-hidden="true">
+                  {mob ? (
+                    <Image src={mob} alt="" widths={[112, 168]} sizes="56px" class="thumb-img" />
                   ) : (
-                    <span class="report" aria-hidden="true">
-                      <span class="report-title">{p.results ? t.testReport : t.checklist}</span>
-                      {p.results ? (
-                        <>
-                          <span class="report-line">
-                            {p.results.label}:{' '}
-                            <span data-count={p.results.passed + p.results.failed} data-at="150" data-for="900">
-                              {p.results.passed + p.results.failed}
-                            </span>{' '}
-                            {t.testCases}
-                          </span>
-                          <span class="bar fill" style={`grid-template-columns:${p.results.passed}fr ${p.results.failed}fr`}>
-                            <span class="bar-pass" />
-                            <span class="bar-fail" />
-                          </span>
-                          <span class="report-line legend step" style="--at:1050ms">
-                            <span class="pass">{p.results.passed} {t.passed}</span>
-                            <span class="fail">{p.results.failed} {t.failed}</span>
-                          </span>
-                          {p.bugs?.map((b, k) => (
-                            <span class="report-line bug step" style={`--at:${1250 + k * 180}ms`}>
-                              <span>
-                                <span class="bug-id">{b.id}</span> · {b.severity}
-                              </span>
-                              <span>{b.title}</span>
-                            </span>
-                          ))}
-                        </>
-                      ) : (
-                        <>
-                          {(p.checks ?? []).map((c, k) => (
-                            <span class="report-line step" style={`--i:${k}`}>
-                              <span class="mark" style={`--done:${k * 140 + 360}ms`}>
-                                <span class="pend">·</span>
-                                <span class="tick">✓</span>
-                              </span>
-                              {c}
-                            </span>
-                          ))}
-                          <span class="report-line summary step" style={`--at:${(p.checks?.length ?? 0) * 140 + 450}ms`}>
-                            {t.summary(p.checks?.length ?? 0, p.checksLabel ?? 'checks')}
-                          </span>
-                        </>
-                      )}
+                    <span class="thumb-mini">
+                      <span class="thumb-bar" />
+                      {p.results ? `${p.results.passed}/${total(p)}` : `${p.checks?.length ?? 0}/${p.checks?.length ?? 0}`}
                     </span>
                   )}
                 </span>
-                {/* Title first so screen readers lead with it; CSS shows the kind above it. */}
-                <span class="card-body">
-                  <span class="card-title">{p.title}</span>
+                <span class="col-project">
+                  <span class="row-title">{p.title}</span>
                   <span class="sr-only">, </span>
-                  <span class="card-kind">{p.kind}</span>
-                  {/* The stat in symbols ("93 · 96") is replaced by the proof in words where there is one. */}
-                  {p.stat && !proof && <span class="sr-only">. </span>}
-                  {p.stat && <span class="card-stat" aria-hidden={proof ? 'true' : undefined}>{p.stat}</span>}
-                  {proof && <span class="sr-only">. {proof}</span>}
-                  {caseStudies[p.slug] && (
-                    <>
-                      <span class="sr-only">. </span>
-                      <span class="card-cta">
-                        {t.cta} <span class="cta-arrow" aria-hidden="true">→</span>
-                      </span>
-                    </>
-                  )}
+                  <span class="row-kind">{p.kind}</span>
                 </span>
-              </span>
-            </a>
+                <span class="col-built">
+                  <span class="sr-only">. {t.cols.built}: </span>
+                  {built(p)}
+                </span>
+                <span class="col-proof">
+                  <span class="sr-only">. {t.cols.checked}: </span>
+                  <span class="proof-tick" aria-hidden="true">
+                    ✓
+                  </span>{' '}
+                  <span data-proof>{proof(p)}</span>
+                  {bugs && <span class="proof-bugs"> · {bugs}</span>}
+                </span>
+                <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+            </h3>
+
+            <div class="panel" id={`work-${p.slug}`} role="region" aria-labelledby={`work-${p.slug}-btn`}>
+              <div class="panel-inner">
+                <div class="panel-body" data-panel>
+                  <div class="stage">
+                    {desk ? (
+                      <>
+                        <span class="shot-d">
+                          <Image src={desk} alt="" widths={[480, 720, 1080]} sizes="(min-width: 961px) 540px, 92vw" class="shot-d-img" />
+                        </span>
+                        {mob && <Image src={mob} alt="" widths={[160, 320]} sizes="150px" class="shot-m" />}
+                      </>
+                    ) : (
+                      <span class="report" aria-hidden="true">
+                        <span class="report-title">{p.results ? t.testReport : t.checklist}</span>
+                        {p.results ? (
+                          <>
+                            <span class="report-line">
+                              {p.results.label}:{' '}
+                              <span data-count={total(p)} data-at="150" data-for="900">
+                                {total(p)}
+                              </span>{' '}
+                              {t.testCases}
+                            </span>
+                            <span class="bar fill" style={`grid-template-columns:${p.results.passed}fr ${p.results.failed}fr`}>
+                              <span class="bar-pass" />
+                              <span class="bar-fail" />
+                            </span>
+                            <span class="report-line legend step" style="--at:1050ms">
+                              <span class="pass">
+                                {p.results.passed} {t.passed}
+                              </span>
+                              <span class="fail">
+                                {p.results.failed} {t.failed}
+                              </span>
+                            </span>
+                            {p.bugs?.map((b, k) => (
+                              <span class="report-line bug step" style={`--at:${1250 + k * 180}ms`}>
+                                <span>
+                                  <span class="bug-id">{b.id}</span> · {b.severity}
+                                </span>
+                                <span>{b.title}</span>
+                              </span>
+                            ))}
+                          </>
+                        ) : (
+                          <>
+                            {(p.checks ?? []).map((c, k) => (
+                              <span class="report-line step" style={`--i:${k}`}>
+                                <span class="mark" style={`--done:${k * 140 + 360}ms`}>
+                                  <span class="pend">·</span>
+                                  <span class="tick">✓</span>
+                                </span>
+                                {c}
+                              </span>
+                            ))}
+                            <span class="report-line summary step" style={`--at:${(p.checks?.length ?? 0) * 140 + 450}ms`}>
+                              {t.summary(p.checks?.length ?? 0, p.checksLabel ?? 'checks')}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+
+                  <div class="side">
+                    {p.scores && (
+                      <span class="lh" aria-hidden="true">
+                        <span class="lh-cmd">$ lighthouse {p.link?.label ?? p.title} · mobile</span>
+                        {p.scores.values.map((s, k) => (
+                          <span class="lh-row step" style={`--i:${k}`}>
+                            <span class="mark" style={`--done:${k * 140 + 360}ms`}>
+                              <span class="pend">·</span>
+                              <span class="tick">✓</span>
+                            </span>
+                            <span class="lh-label">{s.label}</span>
+                            <span class="lh-score" data-count={s.value} data-at={k * 140 + 150} data-for="520">
+                              {s.value}
+                            </span>
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    {spoken(p) && <p class="sr-only">{spoken(p)}</p>}
+                    <p class="row-summary" lang={lang === 'en' ? undefined : 'en'}>{p.summary}</p>
+                    {p.note && <p class="row-note" lang={lang === 'en' ? undefined : 'en'}>{p.note}</p>}
+                    <div class="actions">
+                      {caseStudies[p.slug] && (
+                        <a class="btn btn-solid" href={`/work/${p.slug}`} data-cta>
+                          {t.cta} <span aria-hidden="true">→</span>
+                        </a>
+                      )}
+                      {p.link && (
+                        <a class="btn btn-ghost" href={p.link.href} target="_blank" rel="noopener noreferrer">
+                          {t.visit} <span aria-hidden="true">↗</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </li>
         );
       })
     }
   </ol>
-
-  <div class="track-ctrl" data-track-ctrl>
-    <span class="track-count" data-track-count aria-hidden="true">1 / {projects.length}</span>
-    <div class="dots">
-      {projects.map((p, i) => <button type="button" data-dot={i} aria-label={t.show(p.title)} aria-current={i === 0 ? 'true' : 'false'} />)}
-    </div>
-  </div>
+  {
+    projects.length > LIMIT && (
+      <button type="button" class="more" data-more-btn>
+        {t.more(projects.length - LIMIT)}
+      </button>
+    )
+  }
 </section>
 
 <script>
-  const list = document.querySelector<HTMLElement>('[data-work-list]');
-  if (list) {
-    const items = [...list.querySelectorAll<HTMLElement>('li[data-index]')];
-    const tiles = items.map((li) => li.querySelector<HTMLAnchorElement>('[data-tile]')!);
-    const cards = items.map((li) => li.querySelector<HTMLElement>('[data-card]')!);
-    const dots = [...document.querySelectorAll<HTMLButtonElement>('[data-dot]')];
-    const count = document.querySelector<HTMLElement>('[data-track-count]')!;
-    const desk = matchMedia('(min-width: 961px)');
+  const root = document.querySelector<HTMLElement>('[data-work]');
+  const list = root?.querySelector<HTMLElement>('[data-work-list]');
+  if (root && list) {
+    const rows = [...list.querySelectorAll<HTMLElement>('[data-row]')];
+    const button = (r: HTMLElement) => r.querySelector<HTMLButtonElement>('[data-row-btn]')!;
+    const body = (r: HTMLElement) => r.querySelector<HTMLElement>('[data-panel]')!;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const limit = Number(root.dataset.limit);
 
-    /* The check replay: rows step in and tick (CSS, under .is-running), numbers count up. */
+    /* The check replay: rows step in and tick, outlines draw (CSS, under .is-running), numbers count up. */
     const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
     let runId = 0;
-    const run = (card: HTMLElement) => {
+    const run = (el: HTMLElement) => {
       if (reduced.matches) return;
       const id = ++runId;
-      card.classList.remove('is-running');
-      void card.offsetWidth; // restart the CSS animations
-      card.classList.add('is-running');
-      const counters = [...card.querySelectorAll<HTMLElement>('[data-count]')];
+      el.classList.remove('is-running');
+      void el.offsetWidth; // restart the CSS animations
+      el.classList.add('is-running');
+      const counters = [...el.querySelectorAll<HTMLElement>('[data-count]')];
       const start = performance.now();
-      counters.forEach((el) => (el.textContent = '0'));
+      counters.forEach((c) => (c.textContent = '0'));
       const tick = (now: number) => {
-        if (id !== runId) return counters.forEach((el) => (el.textContent = el.dataset.count!)); // another card took over
+        if (id !== runId) return counters.forEach((c) => (c.textContent = c.dataset.count!)); // another row took over
         let busy = false;
-        for (const el of counters) {
-          const t = Math.min(Math.max((now - start - Number(el.dataset.at)) / Number(el.dataset.for), 0), 1);
-          el.textContent = String(Math.round(Number(el.dataset.count) * easeOut(t)));
+        for (const c of counters) {
+          const t = Math.min(Math.max((now - start - Number(c.dataset.at)) / Number(c.dataset.for), 0), 1);
+          c.textContent = String(Math.round(Number(c.dataset.count) * easeOut(t)));
           if (t < 1) busy = true;
         }
         if (busy) requestAnimationFrame(tick);
@@ -206,106 +297,97 @@ const spokenProof = (p: Project) => {
       requestAnimationFrame(tick);
     };
 
-    // Replays start once the section is on screen, so the first one isn't over before anyone sees it.
+    // Replays start once the list is on screen, so the first one isn't over before anyone sees it.
     let seen = false;
-    let current = -1;
-    const activate = (i: number) => {
-      if (i === current) return;
-      current = i;
-      items.forEach((li, j) => li.toggleAttribute('data-active', j === i));
-      dots.forEach((d, j) => d.setAttribute('aria-current', String(j === i)));
-      count.textContent = `${i + 1} / ${items.length}`;
-      if (seen) run(cards[i]);
+    const openRow = () => rows.find((r) => r.hasAttribute('data-open'));
+    const open = (row: HTMLElement | undefined, reveal = false) => {
+      for (const r of rows) {
+        const on = r === row;
+        r.toggleAttribute('data-open', on);
+        button(r).setAttribute('aria-expanded', String(on));
+      }
+      if (!row) return;
+      if (seen) run(body(row));
+      // The row above may have just closed, pulling this one up past the top of the screen.
+      if (reveal)
+        setTimeout(() => {
+          if (row.getBoundingClientRect().top < 0) row.scrollIntoView({ block: 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
+        }, reduced.matches ? 0 : 440);
     };
     new IntersectionObserver(
       (entries, observer) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         seen = true;
-        run(cards[Math.max(current, 0)]);
+        const row = openRow();
+        if (row) run(body(row));
         observer.disconnect();
       },
-      { threshold: 0.35 },
+      { threshold: 0.25 },
     ).observe(list);
 
-    /* Desktop: panels open on hover (after a short pause, so sweeping across doesn't flicker) or focus. */
-    let pending: number | undefined;
-    tiles.forEach((tile, i) => {
-      tile.addEventListener('pointerenter', (e) => {
-        if (!desk.matches || e.pointerType !== 'mouse') return;
-        clearTimeout(pending);
-        pending = window.setTimeout(() => activate(i), 120);
+    for (const row of rows) {
+      button(row).addEventListener('click', () => open(row.hasAttribute('data-open') ? undefined : row, true));
+      // Arrow keys move between rows, in the order they're shown.
+      button(row).addEventListener('keydown', (e) => {
+        const shown = [...list.querySelectorAll<HTMLElement>('[data-row]:not([hidden])')];
+        const at = shown.indexOf(row);
+        const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: shown.length - 1 }[e.key];
+        if (to === undefined || !shown[to]) return;
+        e.preventDefault();
+        button(shown[to]).focus();
       });
-      tile.addEventListener('pointerleave', () => clearTimeout(pending));
-      tile.addEventListener('focus', () => {
-        if (desk.matches) activate(i);
-      });
-      // A touch screen at desktop width has no hover: the first tap opens the panel, the next follows the link.
-      tile.addEventListener('click', (e) => {
-        if (desk.matches && current !== i) {
-          e.preventDefault();
-          activate(i);
-        }
-      });
+    }
+
+    /* Show first: reorders the rows (never hides one) and opens the first. */
+    const orders: Record<string, string[]> = JSON.parse(root.dataset.lenses!);
+    const lensBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-lens]')];
+    const status = root.querySelector<HTMLElement>('[data-lens-status]')!;
+    const more = root.querySelector<HTMLButtonElement>('[data-more-btn]');
+    let showAll = false;
+    const applyLimit = () => {
+      [...list.children].forEach((li, i) => ((li as HTMLElement).hidden = !showAll && i >= limit));
+      if (more) more.hidden = showAll;
+    };
+    more?.addEventListener('click', () => {
+      showAll = true;
+      applyLimit();
+      button(list.children[limit] as HTMLElement)?.focus();
     });
-
-    /* Phones: the card nearest the middle is in focus; the others shrink a little. No fade: it
-       pushed the side cards' small report text below 4.5:1 contrast. */
-    const paint = () => {
-      const box = list.getBoundingClientRect();
-      const mid = box.left + box.width / 2;
-      let best = 0;
-      let bestD = Infinity;
-      cards.forEach((card, i) => {
-        const r = items[i].getBoundingClientRect();
-        const d = Math.abs(r.left + r.width / 2 - mid) / r.width;
-        if (d < bestD) {
-          bestD = d;
-          best = i;
-        }
-        const k = Math.min(d, 1);
-        card.style.transform = reduced.matches ? '' : `scale(${1 - k * 0.08})`;
-      });
-      return best;
+    const setLens = (id: string, announce: boolean) => {
+      const order = orders[id];
+      if (!order) return;
+      for (const slug of order) {
+        const row = rows.find((r) => r.dataset.slug === slug);
+        if (row) list.append(row);
+      }
+      lensBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lens === id)));
+      applyLimit();
+      open(list.firstElementChild as HTMLElement);
+      if (announce) status.textContent = JSON.parse(root.dataset.showing!)[id] ?? '';
     };
-    let settle: number | undefined;
-    list.addEventListener(
-      'scroll',
-      () => {
-        if (desk.matches) return;
-        requestAnimationFrame(paint);
-        clearTimeout(settle);
-        settle = window.setTimeout(() => activate(paint()), 90);
-      },
-      { passive: true },
+    lensBtns.forEach((b) => b.addEventListener('click', () => setLens(b.dataset.lens!, true)));
+    // The header's Hiring? menu picks the same routes: a pick there reorders the work too.
+    document.querySelectorAll<HTMLInputElement>('input[name="hire-route"]').forEach((r) =>
+      r.addEventListener('change', () => r.checked && setLens(r.value, true)),
     );
-    dots.forEach((dot, i) =>
-      dot.addEventListener('click', () => {
-        const item = items[i].getBoundingClientRect();
-        const box = list.getBoundingClientRect();
-        const left = list.scrollLeft + (item.left - box.left) - (box.width - item.width) / 2;
-        list.scrollTo({ left, behavior: reduced.matches ? 'auto' : 'smooth' });
-      }),
-    );
-    // Keyboard on a phone layout: a focused card scrolls itself to the middle.
-    tiles.forEach((tile, i) =>
-      tile.addEventListener('focus', () => {
-        if (!desk.matches) dots[i].click();
-      }),
-    );
-
-    const layout = () => {
-      if (desk.matches) cards.forEach((c) => (c.style.transform = ''));
-      else paint();
-    };
-    desk.addEventListener('change', layout);
-    activate(0);
-    layout();
+    try {
+      const saved = localStorage.getItem('hire-route');
+      if (saved && orders[saved]) setLens(saved, false);
+    } catch {}
+    applyLimit();
   }
 </script>
 
 <style>
   .work-index {
     padding-block: clamp(56px, 7vw, 96px);
+  }
+  .work-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px 40px;
   }
   .section-head h2 {
     font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
@@ -330,104 +412,238 @@ const spokenProof = (p: Project) => {
   .anchor {
     position: absolute;
   }
-  .track {
-    margin: clamp(28px, 4vw, 48px) 0 0;
-    padding: 0;
-    list-style: none;
+
+  /* Show first */
+  .lens {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
   }
-  .tile {
-    position: relative;
-    display: block;
-    height: 100%;
+  .lens-label {
+    font-size: 0.92rem;
+    color: var(--ink-3);
+  }
+  .lens-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: 26px;
+  }
+  .lens-opts button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
     color: var(--ink);
-    text-decoration: none;
+    font: inherit;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .lens-opts button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lens-opts button[aria-pressed='false']:hover {
+      background: var(--paper-2);
+    }
+  }
+  html:not(.js) .lens {
+    display: none;
   }
 
-  /* The card (same anatomy everywhere) */
-  .card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    overflow: hidden;
-    border-radius: 18px;
-    background: var(--card);
-    box-shadow: 0 24px 48px -28px rgb(20 20 18 / 0.4);
+  /* The ledger */
+  .cols {
+    display: none;
   }
-  .card-top {
-    position: relative;
-    flex: 1;
-    min-height: 0;
+  .ledger {
+    margin: clamp(24px, 3vw, 40px) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--ink);
+  }
+  .row {
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 88px;
+  }
+  .row-h {
+    margin: 0;
+    font: inherit;
+  }
+  .row-btn {
     display: grid;
-    place-items: center;
-    padding: 18px 18px 0;
-    background: var(--accent, var(--qa-panel));
-    overflow: hidden;
+    grid-template-columns: 56px minmax(0, 1fr) 24px;
+    grid-template-areas:
+      'thumb project chev'
+      'thumb proof chev';
+    column-gap: 14px;
+    row-gap: 2px;
+    align-items: center;
+    width: 100%;
+    min-height: 76px;
+    padding: 10px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 150ms ease;
   }
-  .card-shot {
+  .row-btn:focus-visible {
+    outline: 3px solid var(--pass);
+    outline-offset: -3px;
+    border-radius: 6px;
+  }
+  .swatch {
+    display: none;
+  }
+  .thumb {
+    grid-area: thumb;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .thumb-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: left top;
-    border-radius: 10px 10px 0 0;
-    align-self: end;
+    object-position: top;
   }
-  .card-body {
+  .thumb-mini {
     display: grid;
-    gap: 4px;
-    padding: 16px 20px 20px;
-  }
-  .card-kind {
-    order: -1;
+    gap: 6px;
+    margin: 8px;
+    padding: 7px 6px;
+    border-radius: 6px;
+    background: var(--report-paper);
+    color: #151513;
     font-family: var(--mono);
     font-size: 0.72rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-3);
+    line-height: 1;
+    text-align: center;
   }
-  .card-title {
-    font-size: 1.5rem;
+  .thumb-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: #15744a;
+  }
+  .col-project {
+    grid-area: project;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .row-title {
+    font-size: 1.1rem;
     font-weight: 720;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
   }
-  .card-stat {
-    margin-top: 4px;
+  .row-kind {
+    display: none;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .col-built {
+    display: none;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .col-proof {
+    grid-area: proof;
     font-family: var(--mono);
     font-size: 0.8rem;
     color: var(--pass);
   }
-  .card-cta {
-    display: inline-flex;
-    gap: 6px;
-    margin-top: 8px;
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--ink);
+  .proof-bugs {
+    color: var(--fail);
   }
-  .cta-arrow {
-    color: var(--pass);
-    transition: transform 200ms var(--ease-out);
+  .chev {
+    grid-area: chev;
+    justify-self: end;
+    transition: transform 260ms var(--ease-out);
   }
-  .tile:focus-visible .cta-arrow {
-    transform: translateX(4px);
+  .row[data-open] .chev {
+    transform: rotate(180deg);
+  }
+  .row[data-open] .row-btn {
+    background: var(--paper-2);
   }
   @media (hover: hover) and (pointer: fine) {
-    .tile:hover .cta-arrow {
-      transform: translateX(4px);
+    .row-btn:hover {
+      background: var(--paper-2);
     }
   }
 
-  /* QA cards: the real test report instead of a screenshot (the products can't be shown). */
+  /* The open row: height grows from 0 (grid rows 0fr → 1fr). Without JavaScript every row stays open. */
+  .panel {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 420ms var(--ease-out);
+  }
+  .panel-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+  :global(html.js) .row:not([data-open]) .panel {
+    grid-template-rows: 0fr;
+  }
+  :global(html.js) .row:not([data-open]) .panel-inner {
+    visibility: hidden;
+    transition: visibility 0s 420ms;
+  }
+  .panel-body {
+    display: grid;
+    gap: 18px;
+    padding: 6px 4px 28px;
+  }
+
+  /* The stage: the project's colour with its screenshots, or the test report for QA work. */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    padding: 14px 14px 0;
+    border-radius: 14px;
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .shot-d {
+    position: relative;
+    display: block;
+  }
+  .shot-d-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 8px 8px 0 0;
+  }
+  .shot-m {
+    display: none;
+  }
+  /* QA: the real test report instead of a screenshot (the products can't be shown). */
   .report {
-    align-self: stretch;
     display: grid;
     align-content: start;
     gap: 9px;
     width: 100%;
+    min-height: 220px;
     padding: 16px;
     border-radius: 10px 10px 0 0;
-    /* Text colours are deep enough for 4.5:1 at this small size on both papers
+    /* Text colours are deep enough for 4.5:1 at this size on both papers
        (light #e9e8e1 and the darker dark-mode #cfcdc3). */
     --report-dim: #4f4e47;
     --report-pass: #0e5c3c;
@@ -435,7 +651,7 @@ const spokenProof = (p: Project) => {
     background: var(--report-paper);
     color: #151513;
     font-family: var(--mono);
-    font-size: 0.74rem;
+    font-size: 0.78rem;
   }
   .report-title {
     padding-bottom: 8px;
@@ -448,7 +664,7 @@ const spokenProof = (p: Project) => {
     display: flex;
     gap: 8px;
   }
-  .report-line .tick {
+  .report .tick {
     color: var(--report-pass);
     font-weight: 700;
   }
@@ -492,37 +708,51 @@ const spokenProof = (p: Project) => {
     font-weight: 600;
   }
 
-  /* Website cards: a Lighthouse run over the screenshot (real mobile scores from profile.ts). */
-  .lh {
-    position: absolute;
-    left: 18px;
-    bottom: 16px;
+  /* Beside the stage: the checks in labelled rows, what it was for, and the links. */
+  .side {
     display: grid;
-    gap: 5px;
-    width: min(250px, calc(100% - 36px));
-    padding: 12px 14px;
+    align-content: start;
+    gap: 16px;
+  }
+  .lh {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
     border-radius: 10px;
-    background: #151513;
-    box-shadow: 0 16px 32px -16px rgb(0 0 0 / 0.6);
-    color: var(--term-text);
+    --report-pass: #0e5c3c;
+    background: var(--report-paper);
+    color: #151513;
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.8rem;
   }
   .lh-cmd {
-    margin-bottom: 3px;
-    color: var(--term-dim);
+    margin-bottom: 2px;
+    color: #4f4e47;
   }
   .lh-row {
     display: grid;
     grid-template-columns: 14px 1fr auto;
     gap: 8px;
   }
-  .lh-score {
-    color: var(--term-pass);
+  .lh-score,
+  .lh .tick {
+    color: var(--report-pass);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .lh .tick {
-    color: var(--term-pass);
+  .row-summary {
+    max-width: 58ch;
+    color: var(--ink-2);
+    line-height: 1.6;
+  }
+  .row-note {
+    font-size: 0.88rem;
+    color: var(--ink-3);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   /* Pending dot that turns into a tick, stacked in one cell. */
@@ -537,14 +767,23 @@ const spokenProof = (p: Project) => {
     opacity: 0;
   }
 
+  .more {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
   /* The replay. Without .is-running (or with reduced motion) everything shows its final state. */
   @media (prefers-reduced-motion: no-preference) {
     .is-running .step {
       animation: step-in 300ms var(--ease-out) both;
       animation-delay: var(--at, calc(150ms + var(--i, 0) * 140ms));
-    }
-    .is-running .lh {
-      animation: step-in 320ms var(--ease-out) both;
     }
     .is-running .mark .pend {
       animation: pend-out 1ms linear both;
@@ -587,178 +826,125 @@ const spokenProof = (p: Project) => {
       clip-path: inset(0 0 0 0 round 3px);
     }
   }
-
-  .track-ctrl {
-    display: none;
-  }
-  .dots {
-    display: flex;
-    gap: 2px;
-  }
-  .dots button {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .dots button::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--ink-3);
-    opacity: 0.55;
-    transition:
-      width 220ms var(--ease-out),
-      background-color 220ms ease;
-  }
-  .dots button[aria-current='true']::before {
-    width: 20px;
-    background: var(--ink);
-    opacity: 1;
+  /* Phones: separate pills that wrap. */
+  @media (max-width: 960px) {
+    .lens-opts {
+      gap: 8px;
+      padding: 0;
+      border: 0;
+    }
+    .lens-opts button {
+      border: 1px solid var(--line-strong);
+    }
+    .stage:has(.report) {
+      padding-top: 18px;
+    }
   }
 
-  /* ---------- Desktop: expanding panels ---------- */
+  /* ---------- Desktop: columns, and the open row splits into stage and side ---------- */
   @media (min-width: 961px) {
-    .track {
-      display: flex;
-      gap: 10px;
-      height: 460px;
+    .cols,
+    .row-btn {
+      display: grid;
+      grid-template-columns: 10px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 4fr) 24px;
+      grid-template-areas: 'swatch project built proof chev';
+      column-gap: 24px;
     }
-    .track li {
-      flex: 1 1 0;
-      min-width: 0;
-      transition: flex-grow 560ms var(--ease-out);
+    .cols {
+      margin-top: clamp(24px, 3vw, 40px);
+      padding: 0 12px 10px;
+      font-size: 0.85rem;
+      color: var(--ink-3);
     }
-    .track li[data-active] {
-      flex-grow: 6;
+    .cols span:first-child {
+      grid-column: 1 / 3;
     }
-    .tile {
-      overflow: hidden;
-      border-radius: 18px;
-      background: var(--accent, var(--qa-panel));
+    .ledger {
+      margin-top: 0;
+    }
+    .row-btn {
+      min-height: 76px;
+      padding: 12px;
+    }
+    .swatch {
+      display: block;
+      grid-area: swatch;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--accent);
       box-shadow: inset 0 0 0 1px var(--edge);
     }
-    .tile:focus-visible {
-      outline: 3px solid var(--pass);
-      outline-offset: 3px;
-    }
-    .tile-label {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: center;
-      padding: 22px 0;
-      color: #fff;
-      transition: opacity 200ms ease;
-    }
-    .tile-title {
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      font-size: 1.2rem;
-      font-weight: 720;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-    .track li[data-active] .tile-label {
-      opacity: 0;
-    }
-    .card {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      box-shadow: none;
-      transition: opacity 240ms ease;
-    }
-    .track li[data-active] .card {
-      opacity: 1;
-      transition-delay: 220ms;
-    }
-    @media (hover: hover) and (pointer: fine) {
-      .track li:not([data-active]) .tile:hover .tile-label {
-        background: rgb(255 255 255 / 0.08);
-      }
-    }
-  }
-
-  /* ---------- Phones and tablets: snap carousel ---------- */
-  @media (max-width: 960px) {
-    .track {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      overscroll-behavior-x: contain;
-      margin-inline: calc(-1 * var(--gutter));
-      /* Half the leftover width on each side, so the first and last cards can centre too. */
-      padding-inline: calc((100vw - min(82vw, 440px)) / 2);
-      padding-block: 4px 12px;
-      scrollbar-width: none;
-    }
-    .track::-webkit-scrollbar {
+    .thumb {
       display: none;
     }
-    .track li {
-      flex: 0 0 min(82vw, 440px);
-      scroll-snap-align: center;
+    .row-title {
+      font-size: 1.25rem;
     }
-    .tile-label {
-      display: none;
+    .row-kind,
+    .col-built {
+      display: block;
     }
-    .card {
-      height: 440px;
-      transform-origin: center;
-      will-change: transform;
+    .col-built {
+      grid-area: built;
     }
-    .tile:focus-visible {
-      outline: none;
+    .col-proof {
+      font-size: 0.82rem;
     }
-    .tile:focus-visible .card {
-      outline: 3px solid var(--pass);
-      outline-offset: 3px;
+    .chev {
+      transition: transform 260ms var(--ease-out);
     }
-    .track-ctrl {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-top: 6px;
+    .panel-body {
+      grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+      gap: 40px;
+      padding: 8px 12px 36px;
     }
-    .track-count {
-      font-family: var(--mono);
-      font-size: 0.8rem;
-      color: var(--ink-3);
-      font-variant-numeric: tabular-nums;
+    .stage {
+      height: 420px;
+      padding: 0;
     }
-  }
-  /* Narrow cards: tighter report text so the seven MoneyGuard flows fit on one line each. */
-  @media (max-width: 600px) {
-    .card-top {
-      padding: 14px 14px 0;
+    .shot-d {
+      position: absolute;
+      left: 28px;
+      top: 28px;
+      width: 84%;
+    }
+    .shot-d-img {
+      border-radius: 8px;
+      box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.6);
+    }
+    .shot-m {
+      position: absolute;
+      right: 28px;
+      bottom: -56px;
+      display: block;
+      width: 25%;
+      height: auto;
+      aspect-ratio: 780 / 1688;
+      object-fit: cover;
+      object-position: top;
+      border: 5px solid #151513;
+      border-radius: 20px;
+      box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.6);
+    }
+    /* QA: the stage fits the report rather than the fixed screenshot height. */
+    .stage:has(.report) {
+      height: auto;
+      min-height: 300px;
+      padding: 28px 28px 0;
     }
     .report {
-      gap: 7px;
-      padding: 12px;
-      font-size: 0.66rem;
-      letter-spacing: -0.01em;
-    }
-    .lh {
-      left: 14px;
-      bottom: 12px;
-      font-size: 0.68rem;
+      min-height: 0;
+      padding: 22px;
+      font-size: 0.86rem;
+      gap: 11px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .track li,
-    .card,
-    .tile-label {
+    .panel,
+    .panel-inner,
+    .chev {
       transition: none !important;
     }
   }

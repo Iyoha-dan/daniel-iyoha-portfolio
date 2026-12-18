@@ -37,6 +37,16 @@ run?.suites.forEach((file) => walk(file, []));
 const testGroups = [...Map.groupBy(testLines, (t) => (t.name.includes(' › ') ? t.name.split(' › ')[0] : 'general'))].map(
   ([area, tests]) => ({ area, count: tests.length, failed: tests.filter((t) => !t.ok).map((t) => t.name.split(' › ').slice(1).join(' › ')) }),
 );
+// The panel shows at most PANEL_ROWS lines, so it stays the same height as areas are added: every
+// failing area, then the first passing ones in suite order, then one line for the rest.
+const PANEL_ROWS = 12;
+const failing = testGroups.filter((g) => g.failed.length);
+const room = Math.max(PANEL_ROWS - 1 - failing.length, 0);
+const passing = testGroups.filter((g) => !g.failed.length);
+const keep = new Set([...failing, ...(passing.length > room + 1 ? passing.slice(0, room) : passing)]);
+const shownGroups = testGroups.filter((g) => keep.has(g));
+const hidden = testGroups.filter((g) => !keep.has(g));
+const hiddenTests = hidden.reduce((n, g) => n + g.count, 0);
 const allPassed = run && run.stats.unexpected === 0;
 // "break them." in the headline is a toy: click it and the letters fall; "Run tests" puts them back
 // (src/scripts/break-headline.ts). Each word stays whole so the line still wraps between words.
@@ -159,7 +169,7 @@ const personData = {
                 Running {testLines.length} tests using Chrome
               </p>
               <ul>
-                {testGroups.map((g, i) => (
+                {shownGroups.map((g, i) => (
                   <li style={`--i:${i}`} class={g.failed.length ? 'fail' : 'ok'}>
                     <span class="tick" aria-hidden="true">
                       {g.failed.length ? '✗' : '✓'}
@@ -175,12 +185,22 @@ const personData = {
                     </span>
                   </li>
                 ))}
+                {hidden.length > 0 && (
+                  <li style={`--i:${shownGroups.length}`} class="ok more-areas">
+                    <span class="tick" aria-hidden="true">
+                      ✓
+                    </span>
+                    <span class="name">
+                      {hidden.length} more areas <span class="term-dim">· {hiddenTests} tests</span>
+                    </span>
+                  </li>
+                )}
                 <li class="fail sim-only">
                   <span class="tick" aria-hidden="true">✗</span>
                   <span class="name">hero › headline is intact <span class="term-dim">· you broke it</span></span>
                 </li>
               </ul>
-              <p class="term-total" style={`--i:${testGroups.length}`}>
+              <p class="term-total" style={`--i:${shownGroups.length + (hidden.length ? 1 : 0)}`}>
                 <span class="real-only">
                   {allPassed ? (
                     <span class="term-pass">{run.stats.expected} passed</span>

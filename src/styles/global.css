@@ -13,6 +13,7 @@
   --line-strong: #bdb9ab;
   --pass: #15744a;
   --pass-tint: #dbeee2;
+  --fail: #b3261e;
   --term: #151513;
   --term-text: #e9e8e1;
   --term-dim: #9b998e;
@@ -46,6 +47,7 @@
     --line-strong: #46453f;
     --pass: #56c690;
     --pass-tint: #173324;
+    --fail: #f28b82;
     --term: #0b0b0a;
     --edge: rgb(255 255 255 / 0.14);
     --qa-panel: #2b6e4f;
@@ -63,6 +65,7 @@
   --line-strong: #46453f;
   --pass: #56c690;
   --pass-tint: #173324;
+  --fail: #f28b82;
   --term: #0b0b0a;
   --edge: rgb(255 255 255 / 0.14);
   --qa-panel: #2b6e4f;

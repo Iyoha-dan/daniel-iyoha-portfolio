@@ -52,6 +52,8 @@ export type Project = {
   // Work index card: brand colour behind the screenshot, and one line of proof.
   accent?: string;
   stat?: string;
+  // QA work: whose product it was, for the Work list's "Built" column (Daniel's part is the testing).
+  builtBy?: string;
 };
 
 // In order of weight; websites and QA work sit together (every build is also tested).
@@ -110,6 +112,7 @@ export const projects: Project[] = [
     ],
     outcome: 'Issues surfaced and logged before go-live, not after.',
     note: 'Product screens are not shown: the app is a live financial product.',
+    builtBy: 'Wimika’s app',
   },
   {
     slug: 'ellanielos',
@@ -223,6 +226,7 @@ export const projects: Project[] = [
     ],
     outcome: '63 test cases run (59 passed, 4 failed) and 2 marketplace bugs logged, including stock not going down after a sale (High).',
     note: 'A training programme, not client work.',
+    builtBy: 'Linkhut’s platform',
   },
 ];
 
