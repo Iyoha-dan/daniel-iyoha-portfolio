@@ -46,6 +46,7 @@ const spokenProof = (p: Project) => {
     <p class="section-lede">
       {t.lede}
     </p>
+    <a class="desk-link" href="/desk" hreflang="en">{t.desk}</a>
   </div>
 
   <ol class="track" data-work-list>
@@ -317,6 +318,14 @@ const spokenProof = (p: Project) => {
     max-width: 60ch;
     font-size: clamp(1rem, 0.96rem + 0.25vw, 1.15rem);
     color: var(--ink-2);
+  }
+  .desk-link {
+    display: inline-block;
+    margin-top: 6px;
+    padding-block: 10px;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--pass);
   }
   .anchor {
     position: absolute;

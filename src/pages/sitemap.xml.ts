@@ -4,7 +4,7 @@
 import type { APIRoute } from 'astro';
 import { caseStudies } from '../data/case-studies';
 
-const pages = ['/', '/websites', '/cv', ...Object.keys(caseStudies).map((slug) => `/work/${slug}`)];
+const pages = ['/', '/websites', '/cv', '/desk', ...Object.keys(caseStudies).map((slug) => `/work/${slug}`)];
 
 export const GET: APIRoute = ({ site }) => {
   const urls = pages.map((p) => `  <url><loc>${new URL(p, site).href}</loc></url>`).join('\n');

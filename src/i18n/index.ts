@@ -192,6 +192,7 @@ export const ui = {
     },
     work: {
       lede: "What I've built and tested.",
+      desk: 'Or pick them up from my desk, in 3D →',
       cta: 'Case study',
       testReport: 'Test report',
       checklist: 'Release checklist',
@@ -260,6 +261,7 @@ export const ui = {
     },
     work: {
       lede: 'Was ich gebaut und getestet habe. Die Fallstudien sind auf Englisch.',
+      desk: 'Oder nehmen Sie sie von meinem Schreibtisch, in 3D (EN) →',
       cta: 'Fallstudie (EN)',
       testReport: 'Testbericht',
       checklist: 'Release-Checkliste',

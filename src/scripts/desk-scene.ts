@@ -1,0 +1,526 @@
+// The 3D desk on /desk: a low-poly desk built from plain shapes (no downloaded models), lit
+// for light and dark mode. Loaded lazily by desk.ts only when WebGL works.
+//
+// Coordinates: the shapes are written in "desk units" from the sketch (desk top 200 x 110,
+// height up), then mapped to Three.js metres: X = (x - 100) / 10, Y = z / 10, Z = (y - 55) / 10.
+// So +X runs right along the desk, +Z towards the visitor, and the desk top sits at Y = 0.
+import {
+  AmbientLight,
+  BoxGeometry,
+  Color,
+  CylinderGeometry,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  IcosahedronGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Raycaster,
+  Scene,
+  ShadowMaterial,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+} from 'three';
+import { animate } from 'motion';
+
+const FOREST = '#13281e';
+const MINT = '#6fd39c';
+const INK = '#1d1d1b';
+
+export type DeskScene = {
+  // Glide to an object (or back to the whole desk with null).
+  focus(id: string | null): void;
+  // Lift an object and show its name tag (keyboard focus and hover use this).
+  preview(id: string | null): void;
+  setDark(dark: boolean): void;
+  destroy(): void;
+};
+
+type Options = {
+  container: HTMLElement;
+  tag: HTMLElement;
+  names: Record<string, string>;
+  reduceMotion: boolean;
+  dark: boolean;
+  onPick(id: string): void;
+};
+
+// ---------- shape helpers, in desk units ----------
+const S = 0.1;
+type Mat = { color: string; emissive?: string; glow?: number; opacity?: number; rough?: number };
+
+function material(m: Mat) {
+  const mat = new MeshStandardMaterial({
+    color: m.color,
+    roughness: m.rough ?? 0.78,
+    metalness: 0,
+    flatShading: true,
+    transparent: m.opacity != null,
+    opacity: m.opacity ?? 1,
+  });
+  if (m.emissive) {
+    mat.emissive = new Color(m.emissive);
+    mat.emissiveIntensity = m.glow ?? 0.6;
+    mat.userData.screen = true; // screens glow brighter in the dark
+    mat.userData.baseGlow = mat.emissiveIntensity;
+  }
+  return mat;
+}
+
+function shadowy(mesh: Mesh, cast = true) {
+  mesh.castShadow = cast;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// A box from its corner (x, y, z) and size (w along the desk, d into it, h up).
+function box(g: Group, x: number, y: number, z: number, w: number, d: number, h: number, m: Mat, cast = true) {
+  const mesh = new Mesh(new BoxGeometry(w * S, h * S, d * S), material(m));
+  mesh.position.set((x + w / 2 - 100) * S, (z + h / 2) * S, (y + d / 2 - 55) * S);
+  g.add(shadowy(mesh, cast));
+  return mesh;
+}
+
+// An upright cylinder standing on (cx, cy) at height z.
+function cyl(g: Group, cx: number, cy: number, z: number, r: number, h: number, m: Mat, sides = 10) {
+  const mesh = new Mesh(new CylinderGeometry(r * S, r * S, h * S, sides), material(m));
+  mesh.position.set((cx - 100) * S, (z + h / 2) * S, (cy - 55) * S);
+  g.add(shadowy(mesh));
+  return mesh;
+}
+
+// A flat panel on the face pointing at the visitor (a screen), from x0..x1 and z0..z1 at depth y.
+function screen(g: Group, y: number, x0: number, x1: number, z0: number, z1: number, m: Mat) {
+  const mesh = new Mesh(new PlaneGeometry((x1 - x0) * S, (z1 - z0) * S), material(m));
+  mesh.position.set(((x0 + x1) / 2 - 100) * S, ((z0 + z1) / 2) * S, (y - 55) * S + 0.004);
+  g.add(mesh);
+  return mesh;
+}
+
+// A flat panel lying on a top face at height z.
+function decal(g: Group, z: number, x0: number, x1: number, y0: number, y1: number, m: Mat) {
+  const mesh = new Mesh(new PlaneGeometry((x1 - x0) * S, (y1 - y0) * S), material(m));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(((x0 + x1) / 2 - 100) * S, z * S + 0.004, ((y0 + y1) / 2 - 55) * S);
+  mesh.receiveShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
+// ---------- the objects ----------
+type Built = { group: Group; anchor: Vector3; idle?: (t: number) => void };
+
+function build(id: string): Built {
+  const g = new Group();
+  let idle: Built['idle'];
+  let top = 0; // height of the name tag, desk units
+  let cx = 0,
+    cy = 0;
+  switch (id) {
+    case 'monitor': {
+      box(g, 28, 12, 0, 28, 16, 2, { color: FOREST });
+      box(g, 39, 18, 2, 6, 3, 22, { color: FOREST });
+      box(g, 10, 22, 20, 64, 4, 38, { color: INK });
+      screen(g, 26, 13, 71, 23, 55, { color: '#2817f7', emissive: '#2817f7', glow: 0.35 });
+      screen(g, 26.05, 17, 42, 49, 52, { color: '#ffffff', emissive: '#ffffff', glow: 0.25 });
+      screen(g, 26.05, 17, 55, 39, 45, { color: '#8f86ff', emissive: '#8f86ff', glow: 0.25 });
+      screen(g, 26.05, 17, 30, 28, 33, { color: MINT, emissive: MINT, glow: 0.3 });
+      [cx, cy, top] = [42, 24, 62];
+      break;
+    }
+    case 'phone': {
+      box(g, 84, 58, 0, 12, 8, 2, { color: '#3a3a36' });
+      box(g, 85, 61, 2, 10, 2, 19, { color: INK });
+      screen(g, 63, 86, 94, 4, 19, { color: '#5b2fe6', emissive: '#5b2fe6', glow: 0.4 });
+      screen(g, 63.05, 87.5, 92.5, 13, 16, { color: '#ffffff', emissive: '#ffffff', glow: 0.3 });
+      screen(g, 63.05, 87.5, 92.5, 6, 8, { color: MINT, emissive: MINT, glow: 0.3 });
+      [cx, cy, top] = [90, 62, 25];
+      break;
+    }
+    case 'shirt': {
+      box(g, 112, 52, 0, 32, 26, 3, { color: '#f3f1ea' });
+      box(g, 114, 54, 3, 28, 22, 2.4, { color: '#fbfaf6' });
+      // The monogram: a pink ring stitched on the chest.
+      const ring = new Mesh(new TorusGeometry(0.42, 0.11, 4, 12), material({ color: '#e8218a' }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set((128 - 100) * S, 5.5 * S, (65 - 55) * S);
+      g.add(ring);
+      [cx, cy, top] = [128, 65, 10];
+      break;
+    }
+    case 'camera': {
+      box(g, 165, 18, 0, 22, 12, 14, { color: '#2e5b44' });
+      box(g, 167, 20, 14, 6, 5, 3, { color: INK });
+      const lens = new Mesh(new CylinderGeometry(0.42, 0.46, 0.8, 12), material({ color: INK }));
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set((176 - 100) * S, 7 * S, (34 - 55) * S);
+      g.add(shadowy(lens));
+      const glass = new Mesh(new CylinderGeometry(0.3, 0.3, 0.02, 12), material({ color: '#7fa8c9', emissive: '#7fa8c9', glow: 0.25, rough: 0.2 }));
+      glass.rotation.x = Math.PI / 2;
+      glass.position.set((176 - 100) * S, 7 * S, (38 - 55) * S + 0.02);
+      g.add(glass);
+      [cx, cy, top] = [176, 24, 20];
+      break;
+    }
+    case 'chart': {
+      box(g, 38, 72, 0, 34, 24, 0.6, { color: '#ffffff' });
+      [8, 13, 10, 16].forEach((h, i) => box(g, 44 + i * 7, 82, 0.6, 4, 4, h, { color: '#2a4bff' }));
+      [cx, cy, top] = [56, 84, 20];
+      break;
+    }
+    case 'jar': {
+      // A low-poly bug inside a glass jar; it shuffles about now and then.
+      const bug = new Group();
+      const body = new Mesh(new IcosahedronGeometry(0.22, 0), material({ color: '#c0392b' }));
+      body.scale.set(1, 0.7, 1.3);
+      const head = new Mesh(new IcosahedronGeometry(0.12, 0), material({ color: INK }));
+      head.position.set(0, 0, 0.27);
+      bug.add(body, head);
+      bug.position.set((17 - 100) * S, 0.18, (77 - 55) * S);
+      g.add(bug);
+      cyl(g, 17, 77, 0, 7, 18, { color: '#d7efe3', opacity: 0.38, rough: 0.15 }, 10).castShadow = false;
+      cyl(g, 17, 77, 18, 7.4, 3, { color: FOREST }, 10);
+      idle = (t) => {
+        bug.rotation.y = Math.sin(t * 0.9) * 1.2;
+        bug.position.x = (17 - 100) * S + Math.sin(t * 0.6) * 0.18;
+        bug.position.z = (77 - 55) * S + Math.cos(t * 0.75) * 0.15;
+      };
+      [cx, cy, top] = [17, 77, 24];
+      break;
+    }
+    case 'cv': {
+      box(g, 138, 86, 0, 28, 20, 3, { color: '#c9c4b4' });
+      box(g, 140, 88, 3, 24, 16, 1, { color: '#ffffff' });
+      [91, 94, 97, 100].forEach((y, i) => decal(g, 4, 143, i === 0 ? 152 : 160, y, y + 1, { color: '#9a978c' }));
+      [cx, cy, top] = [152, 96, 10];
+      break;
+    }
+    case 'handheld': {
+      box(g, 98, 88, 0, 20, 11, 3, { color: FOREST });
+      decal(g, 3, 104, 112, 89.5, 97.5, { color: MINT, emissive: MINT, glow: 0.45 });
+      decal(g, 3, 100, 102.5, 92, 94.5, { color: '#d9e4dd' });
+      decal(g, 3, 114, 116, 91, 93, { color: '#d9e4dd' });
+      [cx, cy, top] = [108, 94, 9];
+      break;
+    }
+    case 'mug': {
+      cyl(g, 189.5, 73.5, 0, 5.5, 13, { color: MINT }, 12);
+      decal(g, 12.6, 185.5, 193.5, 69.5, 77.5, { color: '#5a3b22' });
+      const handle = new Mesh(new TorusGeometry(0.3, 0.09, 4, 8, Math.PI), material({ color: MINT }));
+      handle.rotation.z = -Math.PI / 2;
+      handle.position.set((195 - 100) * S, 7 * S, (73.5 - 55) * S);
+      g.add(shadowy(handle));
+      [cx, cy, top] = [189, 74, 18];
+      break;
+    }
+    case 'lamp': {
+      cyl(g, 186, 10, 0, 6, 2, { color: FOREST }, 10);
+      cyl(g, 186, 10, 2, 1, 40, { color: FOREST }, 6);
+      box(g, 168, 6, 40, 20, 9, 6, { color: FOREST });
+      decal(g, 39.9, 170, 186, 7, 14, { color: '#ffe9a8', emissive: '#ffe9a8', glow: 0.5 }).rotation.x = Math.PI / 2;
+      [cx, cy, top] = [178, 10, 50];
+      break;
+    }
+  }
+  g.userData.id = id;
+  g.traverse((o) => (o.userData.id = id));
+  return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle };
+}
+
+export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
+
+export function createDesk(o: Options): DeskScene {
+  const { container, tag } = o;
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  container.prepend(renderer.domElement);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(30, 1, 0.5, 200);
+
+  // ---------- lights ----------
+  const hemi = new HemisphereLight('#ffffff', '#d8d2bf', 1.5);
+  const ambient = new AmbientLight('#ffffff', 0.3);
+  const sun = new DirectionalLight('#fffaf0', 2.2);
+  sun.position.set(-6, 16, 9);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 50 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.radius = 4;
+  const lampLight = new PointLight('#ffd98a', 0, 14, 1.6);
+  lampLight.position.set((178 - 100) * S, 3.7, (10 - 55) * S + 0.2);
+  lampLight.castShadow = true;
+  lampLight.shadow.mapSize.set(512, 512);
+  scene.add(hemi, ambient, sun, lampLight);
+
+  // ---------- desk ----------
+  const desk = new Group();
+  [[4, 4], [190, 4], [4, 100], [190, 100]].forEach(([x, y]) => box(desk, x, y, -64, 6, 6, 58, { color: '#b9b29f' }));
+  box(desk, 0, 0, -6, 200, 110, 6, { color: '#e7e1cf' }).castShadow = false;
+  const floor = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ opacity: 0.14 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -6.4;
+  floor.receiveShadow = true;
+  scene.add(desk, floor);
+
+  // ---------- objects ----------
+  const items = new Map<string, Built & { lift: number; liftTo: number; drop: number }>();
+  for (const id of DESK_IDS) {
+    const b = build(id);
+    items.set(id, { ...b, lift: 0, liftTo: 0, drop: o.reduceMotion ? 0 : 1 });
+    scene.add(b.group);
+  }
+  const pickables = [...items.values()].map((i) => i.group);
+
+  // Arrival: each object drops onto the desk with a little bounce, one after another.
+  if (!o.reduceMotion) {
+    DESK_IDS.forEach((id, i) => {
+      const it = items.get(id)!;
+      it.group.visible = false;
+      setTimeout(() => {
+        it.group.visible = true;
+        // The spring overshoots below 0; clamping it there turns the overshoot into a bounce.
+        animate(1, 0, { type: 'spring', stiffness: 260, damping: 14, mass: 0.9, onUpdate: (v) => (it.drop = Math.max(0, v)) });
+      }, 250 + i * 90);
+    });
+  }
+
+  // ---------- camera ----------
+  // The resting view looks down on the desk from the front right, like the sketch.
+  const restDir = new Vector3(0.62, 0.62, 0.78).normalize();
+  const restTarget = new Vector3(0.6, -0.4, 0.6);
+  let restDistance = 33;
+  const cam = { pos: new Vector3(), target: restTarget.clone() };
+  const from = { pos: new Vector3(), target: new Vector3() };
+  const to = { pos: new Vector3(), target: new Vector3() };
+  const restPos = () => restTarget.clone().addScaledVector(restDir, restDistance);
+  cam.pos.copy(restPos());
+  let focused: string | null = null;
+  let glide: ReturnType<typeof animate> | null = null;
+
+  function glideTo(pos: Vector3, target: Vector3, duration = 0.9) {
+    glide?.stop();
+    if (o.reduceMotion) {
+      cam.pos.copy(pos);
+      cam.target.copy(target);
+      return;
+    }
+    from.pos.copy(cam.pos);
+    from.target.copy(cam.target);
+    to.pos.copy(pos);
+    to.target.copy(target);
+    gliding = true;
+    glide = animate(0, 1, {
+      duration,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (t) => {
+        cam.pos.lerpVectors(from.pos, to.pos, t);
+        cam.target.lerpVectors(from.target, to.target, t);
+      },
+      onComplete: () => (gliding = false),
+    });
+  }
+
+  function focusView(id: string) {
+    const it = items.get(id)!;
+    const target = it.anchor.clone();
+    target.y = Math.max(0.4, target.y * 0.55);
+    // Closer for small things, further for the monitor and lamp.
+    const size = Math.max(2.2, it.anchor.y * 1.4);
+    const dir = new Vector3(restDir.x * 0.75, restDir.y * 0.8, restDir.z).normalize();
+    return { pos: target.clone().addScaledVector(dir, (9 + size * 2.2) * Math.max(1, 1.25 / camera.aspect)), target };
+  }
+
+  // ---------- size ----------
+  let lastW = 0;
+  let lastH = 0;
+  let gliding = false;
+  function resize() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h || (w === lastW && h === lastH)) return;
+    [lastW, lastH] = [w, h];
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // Narrow screens step back so the whole desk fits across.
+    restDistance = 33 * Math.max(1, 1.35 / camera.aspect);
+    camera.updateProjectionMatrix();
+    if (focused) return;
+    // At rest: move to the new resting spot (or make a glide that's under way end there).
+    if (gliding) to.pos.copy(restPos());
+    else cam.pos.copy(restPos());
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  // Arrive from higher up and further away.
+  if (!o.reduceMotion) {
+    cam.pos.copy(restTarget).add(new Vector3(0.2, 1, 0.35).normalize().multiplyScalar(restDistance * 1.25));
+    glideTo(restPos(), restTarget, 1.6);
+  }
+
+  // ---------- pointer ----------
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  const drift = new Vector2();
+  const driftTo = new Vector2();
+  let hovered: string | null = null;
+  let previewed: string | null = null;
+
+  function hit(e: PointerEvent): string | null {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const found = ray.intersectObjects(pickables, true)[0];
+    return (found?.object as Object3D | undefined)?.userData.id ?? null;
+  }
+
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      const r = container.getBoundingClientRect();
+      driftTo.set(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
+      hovered = hit(e);
+      renderer.domElement.style.cursor = hovered ? 'pointer' : '';
+    }
+  };
+  const onLeave = () => {
+    hovered = null;
+    driftTo.set(0, 0);
+    renderer.domElement.style.cursor = '';
+  };
+  // A tap counts as a pick only if the finger didn't travel (so scrolling the page past the desk is safe).
+  let down: { x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
+    down = null;
+    const id = hit(e);
+    if (id) o.onPick(id);
+  };
+  renderer.domElement.addEventListener('pointermove', onMove);
+  renderer.domElement.addEventListener('pointerleave', onLeave);
+  renderer.domElement.addEventListener('pointerdown', onDown);
+  renderer.domElement.addEventListener('pointerup', onUp);
+
+  // ---------- theme ----------
+  const lightsFor = (dark: boolean) =>
+    dark ? { hemi: 0.35, ambient: 0.12, sun: 0.35, lamp: 26, glow: 2.2 } : { hemi: 1.5, ambient: 0.3, sun: 2.2, lamp: 0, glow: 1 };
+  const screens: MeshStandardMaterial[] = [];
+  scene.traverse((obj) => {
+    const m = (obj as Mesh).material as MeshStandardMaterial | undefined;
+    if (m?.userData?.screen) screens.push(m);
+  });
+  let lightAnim: ReturnType<typeof animate> | null = null;
+  function setDark(dark: boolean, instant = false) {
+    const goal = lightsFor(dark);
+    const start = { hemi: hemi.intensity, ambient: ambient.intensity, sun: sun.intensity, lamp: lampLight.intensity, glow: screens[0]?.userData.k ?? 1 };
+    const apply = (t: number) => {
+      hemi.intensity = start.hemi + (goal.hemi - start.hemi) * t;
+      ambient.intensity = start.ambient + (goal.ambient - start.ambient) * t;
+      sun.intensity = start.sun + (goal.sun - start.sun) * t;
+      lampLight.intensity = start.lamp + (goal.lamp - start.lamp) * t;
+      const k = start.glow + (goal.glow - start.glow) * t;
+      screens.forEach((m) => {
+        m.userData.k = k;
+        m.emissiveIntensity = m.userData.baseGlow * k;
+      });
+    };
+    lightAnim?.stop();
+    if (instant || o.reduceMotion) apply(1);
+    else lightAnim = animate(0, 1, { duration: 0.7, ease: 'easeOut', onUpdate: apply });
+  }
+  setDark(o.dark, true);
+
+  // ---------- name tag ----------
+  const v = new Vector3();
+  function placeTag(id: string | null) {
+    if (!id) {
+      tag.hidden = true;
+      return;
+    }
+    const it = items.get(id)!;
+    v.copy(it.anchor);
+    v.y += 0.35 + it.lift * 0.35;
+    v.project(camera);
+    tag.hidden = false;
+    tag.textContent = o.names[id];
+    tag.style.transform = `translate(${((v.x + 1) / 2) * container.clientWidth}px, ${((1 - v.y) / 2) * container.clientHeight}px) translate(-50%, -100%)`;
+  }
+
+  // ---------- loop ----------
+  let running = true;
+  let visible = true;
+  let raf = 0;
+  const start = performance.now();
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    if (!visible || document.hidden) return;
+    const t = (now - start) / 1000;
+
+    // The camera leans a little towards the mouse.
+    if (!o.reduceMotion) drift.lerp(driftTo, 0.06);
+    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), restDir).normalize();
+    camera.position.copy(cam.pos).addScaledVector(right, drift.x * 0.9).add(new Vector3(0, -drift.y * 0.6, 0));
+    camera.lookAt(cam.target);
+
+    const active = hovered ?? previewed ?? focused;
+    for (const [id, it] of items) {
+      it.liftTo = id === active ? 1 : 0;
+      it.lift += (it.liftTo - it.lift) * (o.reduceMotion ? 1 : 0.18);
+      it.group.position.y = it.lift * 0.35 + it.drop * 9;
+      if (!o.reduceMotion) it.idle?.(t);
+      const glow = it.lift * 0.1;
+      it.group.traverse((obj) => {
+        const m = (obj as Mesh).material as MeshStandardMaterial | undefined;
+        if (m && !m.userData.screen && m.emissive) {
+          m.emissive.set(MINT);
+          m.emissiveIntensity = glow;
+        }
+      });
+    }
+    placeTag(hovered ?? previewed ?? null);
+    renderer.render(scene, camera);
+  }
+  raf = requestAnimationFrame(frame);
+
+  // Nothing renders while the desk is scrolled off screen.
+  const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+  io.observe(container);
+
+  return {
+    focus(id) {
+      focused = id;
+      if (id) {
+        const view = focusView(id);
+        glideTo(view.pos, view.target);
+      } else glideTo(restPos(), restTarget);
+    },
+    preview(id) {
+      previewed = id;
+    },
+    setDark,
+    destroy() {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

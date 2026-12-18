@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { hireRoutes, projects, testimonials } from '../src/data/profile';
 import { caseStudies } from '../src/data/case-studies';
+import { deskItems } from '../src/data/desk';
 
 test.beforeEach(async ({ page }) => {
   // Tests never write to the real feedback database.
@@ -921,5 +922,115 @@ test.describe('responsive', () => {
     await page.setViewportSize({ width: 360, height: 780 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('3D desk', () => {
+  // Still camera and instant glides, so every check is about where things end up.
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  test('the Work section links to it', async ({ page }) => {
+    await page.locator('#work').getByRole('link', { name: /my desk, in 3D/ }).click();
+    await expect(page).toHaveURL(/\/desk$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick something up.');
+  });
+
+  test('list view shows every object as a card, each project with its case study', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('desk-view', 'list'));
+    await page.goto('/desk');
+    await expect(page.locator('[data-desk]')).toHaveAttribute('data-view', 'list');
+    await expect(page.locator('[data-scene] canvas')).toHaveCount(0); // no Three.js download in list view
+    for (const item of deskItems) {
+      const card = page.locator(`#desk-${item.id}`);
+      await expect(card).toBeVisible();
+      await expect(card.getByRole('heading')).toHaveText(item.title);
+    }
+    for (const p of projects.filter((x) => caseStudies[x.slug])) {
+      await expect(page.locator('[data-panel]').getByRole('link', { name: 'Read the case study →' }).and(page.locator(`[href="/work/${p.slug}"]`))).toHaveCount(1);
+    }
+  });
+
+  test.describe('in 3D', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/desk');
+      test.skip((await page.locator('[data-desk]').getAttribute('data-view')) !== '3d', 'this browser has no WebGL');
+      await expect(page.locator('[data-scene][data-ready] canvas')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    test('picking an object opens its project, and Escape goes back to the whole desk', async ({ page }) => {
+      const camera = page.getByRole('button', { name: /Camera$/ });
+      await camera.click();
+      await expect(camera).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#desk-camera')).toBeVisible();
+      await expect(page.locator('#desk-camera h2')).toHaveText('DREWSVISUALZ');
+      await expect(page).toHaveURL(/#camera$/);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#desk-camera')).toBeHidden();
+      await expect(camera).toHaveAttribute('aria-pressed', 'false');
+      await expect(camera).toBeFocused();
+      await expect(page).toHaveURL(/\/desk$/);
+    });
+
+    test('only one project shows at a time', async ({ page }) => {
+      await page.getByRole('button', { name: /Monitor$/ }).click();
+      await page.getByRole('button', { name: /Phone$/ }).click();
+      await expect(page.locator('[data-panel][data-open]')).toHaveCount(1);
+      await expect(page.locator('[data-panel][data-open] h2')).toHaveText('MoneyGuard app launch');
+    });
+
+    test('arrow keys walk through the objects in order', async ({ page }) => {
+      const buttons = page.locator('[data-pick]');
+      await buttons.first().focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(buttons.nth(1)).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await expect(buttons.last()).toBeFocused(); // wraps round to the lamp
+    });
+
+    test('a shared link to an object opens it', async ({ page }) => {
+      await page.goto('/desk#jar');
+      await expect(page.locator('#desk-jar')).toBeVisible();
+      await expect(page.locator('#desk-jar h2')).toHaveText('Linkhut');
+    });
+
+    test('the lamp switches the whole site between light and dark', async ({ page }) => {
+      const root = page.locator('html');
+      await page.getByRole('button', { name: /Lamp$/ }).click();
+      const before = (await root.getAttribute('data-theme')) ?? 'unset';
+      await page.getByRole('button', { name: 'Switch the light' }).click();
+      await expect(root).not.toHaveAttribute('data-theme', before);
+      expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe(await root.getAttribute('data-theme'));
+    });
+
+    test('List view swaps the desk for cards and is remembered', async ({ page }) => {
+      await page.getByRole('button', { name: 'List view' }).click();
+      await expect(page.locator('[data-desk]')).toHaveAttribute('data-view', 'list');
+      await expect(page.locator('[data-scene]')).toBeHidden();
+      await page.reload();
+      await expect(page.locator('[data-desk]')).toHaveAttribute('data-view', 'list');
+    });
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 360, height: 780 } });
+
+    test('no sideways scroll, and a project opens as a sheet with its buttons in reach', async ({ page }) => {
+      await page.goto('/desk');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      test.skip((await page.locator('[data-desk]').getAttribute('data-view')) !== '3d', 'this browser has no WebGL');
+      await page.getByRole('button', { name: /Bug jar$/ }).click();
+      const sheet = page.locator('#desk-jar');
+      const box = (await sheet.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(780 + 1); // pinned to the bottom of the screen
+      expect(box.height).toBeLessThanOrEqual(780 * 0.5);
+      await expect(sheet.getByRole('link', { name: 'Read the case study →' })).toBeInViewport();
+      // The desk has scrolled up clear of the sheet.
+      const scene = (await page.locator('[data-scene]').boundingBox())!;
+      expect(scene.y + scene.height * 0.5).toBeLessThan(box.y);
+    });
   });
 });

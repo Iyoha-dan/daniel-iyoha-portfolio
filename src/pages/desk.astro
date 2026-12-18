@@ -1,0 +1,393 @@
+---
+// /desk: my desk in 3D. Every object is a project (src/data/desk.ts); the scene is drawn by
+// src/scripts/desk-scene.ts. Without JavaScript or WebGL, or when the visitor picks "List view",
+// the same objects show as a plain list of cards, so nothing here depends on the 3D.
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { deskItems } from '../data/desk';
+import { person } from '../data/profile';
+
+const num = (i: number) => String(i + 1).padStart(2, '0');
+const source = `${person.repo}/blob/main/src/scripts/desk-scene.ts`;
+---
+
+<Base title="My desk in 3D · Daniel Iyoha" description="Every object on my desk is a project. A small 3D scene built with Three.js and Motion, with every shape made in code.">
+  <SiteHeader />
+  <main id="main" class="desk" data-desk data-view="list">
+    <div class="wrap desk-head">
+      <div>
+        <h1>Pick something up.</h1>
+        <p class="desk-intro">Every object on my desk is a project. <span class="only-3d">Pick one to take a closer look.</span></p>
+      </div>
+      <button type="button" class="btn btn-ghost view-toggle" data-view-toggle hidden aria-pressed="false">List view</button>
+    </div>
+
+    <div class="wrap desk-stage">
+      <div class="desk-scene only-3d" data-scene>
+        <span class="desk-tag" data-tag hidden aria-hidden="true"></span>
+      </div>
+
+      <nav class="desk-objects only-3d" aria-label="Objects on the desk">
+        <ol data-pick-list>
+          {
+            deskItems.map((item, i) => (
+              <li>
+                <button type="button" data-pick={item.id} aria-pressed="false" aria-controls={`desk-${item.id}`}>
+                  <span class="pick-n">{num(i)}</span> {item.object}
+                </button>
+              </li>
+            ))
+          }
+        </ol>
+          <p class="desk-hint label">
+            <span class="hint-mouse">Move your mouse to look around · Tab or ← → to move between objects · Esc to step back</span>
+            <span class="hint-touch">Tap an object on the desk, or pick one from this list</span>
+          </p>
+      </nav>
+
+      <div class="desk-panels" data-panels>
+        <section class="desk-panel desk-welcome only-3d" data-panel="" data-open aria-label="How to use the desk">
+          <p class="label">Welcome</p>
+          <h2>Ten things, ten stories.</h2>
+          <p>Six projects, my CV, a game, a way to reach me, and a lamp. Pick anything on the desk, or use the list.</p>
+          <p class="made-with">
+            Built with Three.js and Motion. Every shape is made in code, no downloaded models. <a href={source} target="_blank" rel="noopener noreferrer">Read the scene ↗</a>
+          </p>
+        </section>
+        {
+          deskItems.map((item, i) => (
+            <article class="desk-panel" id={`desk-${item.id}`} data-panel={item.id} aria-labelledby={`desk-${item.id}-title`}>
+              <p class="label">
+                {num(i)} · {item.object}
+              </p>
+              <h2 id={`desk-${item.id}-title`}>{item.title}</h2>
+              <p class="panel-kind">{item.kind}</p>
+              {item.stat && <p class="panel-stat">{item.stat}</p>}
+              <p class="panel-summary">{item.summary}</p>
+              <div class="panel-actions">
+                {item.links.map((l) => (
+                  <a class:list={['btn', l.primary ? 'btn-solid' : 'btn-ghost']} href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                    {l.label}
+                  </a>
+                ))}
+                {item.action === 'theme' && (
+                  <button type="button" class="btn btn-solid" data-theme-action>
+                    Switch the light
+                  </button>
+                )}
+              </div>
+              <button type="button" class="panel-close only-3d" data-close aria-label="Back to the whole desk">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </main>
+  <SiteFooter />
+</Base>
+
+<script>
+  import '../scripts/desk';
+</script>
+
+<style>
+  .desk {
+    padding-block: clamp(24px, 4vw, 48px) clamp(48px, 7vw, 96px);
+  }
+  .desk-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: clamp(16px, 2.5vw, 28px);
+  }
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+  }
+  .desk-intro {
+    margin-top: 10px;
+    max-width: 52ch;
+    font-size: 1.1rem;
+    color: var(--ink-2);
+  }
+  .view-toggle[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* ---------- list view (also what shows without JavaScript or WebGL) ---------- */
+  [data-view='list'] .only-3d {
+    display: none !important;
+  }
+  [data-view='list'] .desk-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 16px;
+  }
+  .desk-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .desk-panel h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .desk-panel .label {
+    color: var(--pass);
+  }
+  .panel-kind {
+    color: var(--ink-3);
+  }
+  .panel-stat {
+    align-self: start;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--term);
+    color: var(--term-text);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+  .panel-summary {
+    line-height: 1.55;
+    max-width: 60ch;
+  }
+  .panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .made-with {
+    margin-top: auto;
+    font-size: 0.92rem;
+    color: var(--ink-3);
+  }
+  .panel-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .panel-close svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  @media (hover: hover) {
+    .panel-close:hover {
+      background: var(--paper-2);
+    }
+  }
+
+  /* ---------- 3D view ---------- */
+  [data-view='3d'] .desk-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-areas: 'scene panel' 'objects panel';
+    gap: 16px 28px;
+  }
+  .desk-scene {
+    grid-area: scene;
+    position: relative;
+    height: clamp(420px, 64vh, 660px);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 30%, var(--card), var(--paper));
+    box-shadow: inset 0 0 0 1px var(--line);
+    touch-action: pan-y;
+  }
+  .desk-scene :global(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .desk-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #13281e;
+    color: #ffffff;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .desk-hint {
+    margin-top: 12px;
+    color: var(--ink-3);
+  }
+  .hint-touch {
+    display: none;
+  }
+  @media (hover: none) {
+    .hint-mouse {
+      display: none;
+    }
+    .hint-touch {
+      display: inline;
+    }
+  }
+  .desk-objects {
+    grid-area: objects;
+  }
+  .desk-objects ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .desk-objects button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      transform 160ms var(--ease-out);
+  }
+  .desk-objects button:active {
+    transform: scale(0.96);
+  }
+  .desk-objects button[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  @media (hover: hover) {
+    .desk-objects button:not([aria-pressed='true']):hover {
+      background: var(--paper-2);
+    }
+  }
+  .pick-n {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--pass);
+  }
+  [aria-pressed='true'] .pick-n {
+    color: inherit;
+  }
+  [data-view='3d'] .desk-panels {
+    grid-area: panel;
+    align-self: start;
+  }
+  [data-view='3d'] .desk-panel:not([data-open]) {
+    display: none;
+  }
+  [data-view='3d'] .desk-panel {
+    min-height: min(100%, 420px);
+    padding-top: 28px;
+    animation: panel-in 380ms var(--ease-out);
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+  }
+
+  /* Phones and small tablets: the desk on top, the list under it, and a project slides up as a sheet. */
+  @media (max-width: 960px) {
+    [data-view='3d'] .desk-stage {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'scene' 'objects';
+    }
+    .desk-scene {
+      height: auto;
+      aspect-ratio: 4 / 3.4;
+      max-height: 70vh;
+    }
+    .desk-objects ol {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: none;
+      margin-inline: calc(var(--gutter) * -1);
+      padding-inline: var(--gutter);
+      scroll-padding-inline: var(--gutter);
+    }
+    .desk-objects li {
+      flex: none;
+    }
+    [data-view='3d'] .desk-welcome {
+      display: none !important;
+    }
+    [data-view='3d'] .desk-panels {
+      position: fixed;
+      z-index: 30;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    /* The sheet keeps to the bottom half so the object stays in view above it; the buttons come
+       before the longer summary so they never hide below the fold of the sheet. */
+    [data-view='3d'] .desk-panel {
+      gap: 8px;
+      min-height: 0;
+      max-height: 48vh;
+      overflow-y: auto;
+      padding: 28px var(--gutter) calc(20px + env(safe-area-inset-bottom));
+      border-radius: 20px 20px 0 0;
+      border-bottom: 0;
+      box-shadow: 0 -12px 40px rgb(19 40 30 / 0.18);
+      animation-name: sheet-in;
+    }
+    /* Room below the desk while a sheet is open, so the desk can scroll up clear of it. */
+    .desk[data-view='3d']:not([data-selected='']) {
+      padding-bottom: 52vh;
+    }
+    [data-view='3d'] .panel-actions {
+      order: 1;
+      margin-top: 4px;
+      padding-top: 0;
+    }
+    [data-view='3d'] .panel-summary {
+      order: 2;
+    }
+    @keyframes sheet-in {
+      from {
+        transform: translateY(100%);
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-view='3d'] .desk-panel {
+      animation: none;
+    }
+  }
+</style>
