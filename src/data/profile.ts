@@ -45,6 +45,8 @@ export type Project = {
   stack?: string[];
   // preview: the site isn't launched yet, so the project page labels the link "Preview", not "Live".
   link?: { href: string; label: string; preview?: boolean };
+  // Public source code, shown as a Code link on the project page.
+  code?: { href: string; label: string };
   // Screenshot slugs in src/assets/work (desktop + mobile).
   shots?: string;
   shotLabel?: string;
@@ -240,6 +242,7 @@ export const projects: Project[] = [
     },
     stack: ['Astro', 'Three.js', 'GSAP ScrollTrigger', 'Lenis', 'Motion', 'Playwright', 'Firebase Hosting'],
     link: { href: 'https://owa-lagos-3d.web.app', label: 'owa-lagos-3d.web.app' },
+    code: { href: 'https://github.com/Iyoha-dan/lagos-in-3d', label: 'Iyoha-dan/lagos-in-3d' },
     shots: 'lagos-in-3d',
     note: 'A concept piece: Owa is an invented brand, not a real company.',
   },

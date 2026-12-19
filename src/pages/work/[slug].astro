@@ -73,6 +73,18 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
               </div>
             )
           }
+          {
+            p.code && (
+              <div>
+                <dt class="label">Code</dt>
+                <dd>
+                  <a href={p.code.href} {...external}>
+                    {p.code.label} <span aria-hidden="true">↗</span>
+                  </a>
+                </dd>
+              </div>
+            )
+          }
         </dl>
       </header>
 
