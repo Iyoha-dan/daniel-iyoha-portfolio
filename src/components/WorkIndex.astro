@@ -326,6 +326,8 @@ const LIMIT = 8;
     ).observe(list);
 
     for (const row of rows) {
+      // The tick on the test panel checks a row by opening it (src/scripts/tick.ts).
+      row.addEventListener('tick:check', () => open(row));
       button(row).addEventListener('click', () => open(row.hasAttribute('data-open') ? undefined : row, true));
       // Arrow keys move between rows, in the order they're shown.
       button(row).addEventListener('keydown', (e) => {

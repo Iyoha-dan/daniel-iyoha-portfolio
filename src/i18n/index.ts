@@ -219,6 +219,8 @@ export const ui = {
     },
     hero: {
       seeWork: 'See my work',
+      tickPick: 'Tap something and I’ll check it.',
+      tickPutBack: 'Put it back',
       viewCv: 'View CV',
       emailMe: 'Email me',
       runTests: 'Run tests',
@@ -298,6 +300,8 @@ export const ui = {
     },
     hero: {
       seeWork: 'Meine Arbeiten',
+      tickPick: 'Tippen Sie auf etwas, ich prüfe es.',
+      tickPutBack: 'Zurücklegen',
       viewCv: 'Lebenslauf (EN)',
       emailMe: 'E-Mail schreiben',
       runTests: 'Tests ausführen',

@@ -1,0 +1,371 @@
+---
+// The tick from the logo, alive. It sits on the top edge of the hero's test panel; drag it onto
+// the headline or a Work row and it checks it (src/scripts/tick.ts). On phones: tap it, then tap
+// what to check. It is decoration: hidden from screen readers, and everything it does is already
+// a button (rows open on click, "Run tests" fixes the headline). Sketched in the "Tick companion
+// sketch" canvas, Dec 2026.
+import { ui, type Lang } from '../i18n';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+const t = ui[lang].hero;
+---
+
+<span class="tick-home" data-tick-home aria-hidden="true"></span>
+<div class="tick-buddy" data-tick aria-hidden="true">
+  <svg class="tick-body" width="48" height="46" viewBox="0 0 48 46" focusable="false">
+    <circle class="tick-puff tick-puff-l" cx="10" cy="41" r="2.6" />
+    <circle class="tick-puff tick-puff-r" cx="24" cy="41" r="2.6" />
+    <path class="tick-leg tick-leg-a" d="M14 35 L11 41" />
+    <path class="tick-leg tick-leg-b" d="M20 35 L23 41" />
+    <path class="tick-check" d="M5 21 L17 32 L43 5" />
+    <g class="tick-eyes">
+      <circle class="tick-white" cx="28.5" cy="20" r="3.7" />
+      <circle class="tick-white" cx="35.6" cy="12.6" r="3.7" />
+      <g class="tick-pupils" data-tick-pupils>
+        <circle cx="28.5" cy="20.6" r="1.9" />
+        <circle cx="35.6" cy="13.2" r="1.9" />
+      </g>
+    </g>
+  </svg>
+</div>
+<p class="tick-toast" data-tick-toast hidden aria-hidden="true">
+  <span class="tick-toast-mark">✓</span> headline › is intact <span class="tick-toast-dim">· 1 passed</span>
+</p>
+<div class="tick-card" data-tick-card hidden>
+  <p>{t.tickPick}</p>
+  <button type="button" data-tick-cancel>{t.tickPutBack}</button>
+</div>
+
+<script>
+  import '../scripts/tick';
+</script>
+
+<style>
+  .tick-home,
+  .tick-buddy {
+    position: absolute;
+    top: -41px;
+    right: 56px;
+    width: 48px;
+    height: 46px;
+  }
+  .tick-home {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .tick-buddy {
+    z-index: 2;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tick-body {
+    display: block;
+    overflow: visible;
+    transform-origin: 50% 90%;
+    transition: transform 160ms ease;
+  }
+  .tick-check {
+    fill: none;
+    stroke: var(--pass);
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tick-leg {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+    transition: d 160ms ease;
+  }
+  .tick-puff {
+    fill: var(--ink-3);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .tick-white {
+    fill: #fbfaf7;
+  }
+  .tick-pupils {
+    fill: #151513;
+    transition: transform 120ms linear;
+  }
+  .tick-eyes {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+
+  /* Picked up: tilts, legs dangle. While it's away from home it floats above the page. */
+  .tick-buddy:global(.is-lifted) {
+    cursor: grabbing;
+  }
+  .tick-buddy:global(.is-lifted) .tick-body {
+    transform: rotate(-10deg);
+  }
+  .tick-buddy:global(.is-lifted) .tick-leg-a {
+    d: path('M14 35 L12 45');
+  }
+  .tick-buddy:global(.is-lifted) .tick-leg-b {
+    d: path('M20 35 L22 45');
+  }
+  .tick-buddy:global(.is-away) {
+    position: fixed;
+    right: auto;
+    z-index: 60;
+  }
+  .tick-buddy:global(.is-dragging) {
+    pointer-events: none;
+  }
+
+  /* Things it can check get a dashed outline while it's picked up; the one under it, a tint. */
+  :global(.tick-can) {
+    outline: 2px dashed var(--pass);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+  :global(.tick-over) {
+    background-color: color-mix(in srgb, var(--pass) 10%, transparent);
+  }
+
+  /* The passing line for an intact headline: a short bar at the bottom of the screen. */
+  .tick-toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 61;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--term);
+    color: var(--term-text, #e9e8e1);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+  .tick-toast-mark {
+    color: var(--term-pass, #5fd09a);
+    font-weight: 600;
+  }
+  .tick-toast-dim {
+    color: var(--term-dim, #9b998e);
+  }
+
+  /* Phones: after a tap, this card says what to do next. */
+  .tick-card {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 59;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 480px;
+    margin-inline: auto;
+    padding: 14px 14px 14px 18px;
+    border-radius: 16px;
+    background: var(--term);
+    color: var(--term-text, #e9e8e1);
+    box-shadow:
+      inset 0 0 0 1px var(--edge),
+      0 24px 48px -20px rgb(0 0 0 / 0.5);
+    font-family: var(--mono);
+    font-size: 0.88rem;
+  }
+  .tick-toast[hidden],
+  .tick-card[hidden] {
+    display: none;
+  }
+  .tick-card p {
+    margin: 0;
+  }
+  .tick-card button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid #48473f;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  @media (max-width: 1100px) {
+    .tick-home,
+    .tick-buddy {
+      right: 20px;
+    }
+  }
+
+  /* A small hop after a check, a blink now and then, a flinch when the headline breaks. */
+  @media (prefers-reduced-motion: no-preference) {
+    .tick-buddy:global(.is-hopping) .tick-body {
+      animation: tick-hop 420ms var(--ease-out) 2;
+    }
+    .tick-eyes {
+      animation: tick-blink 5.5s infinite;
+    }
+    :global(:root[data-headline='broken']) .tick-buddy:not(:global(.is-away)) .tick-body {
+      animation: tick-flinch 360ms ease-out;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Walking: legs scissor, body bobs. */
+    .tick-buddy:global(.is-walking) .tick-leg-a {
+      animation: tick-leg-a 200ms ease-in-out infinite alternate;
+    }
+    .tick-buddy:global(.is-walking) .tick-leg-b {
+      animation: tick-leg-b 200ms ease-in-out infinite alternate;
+    }
+    .tick-buddy:global(.is-walking) .tick-body {
+      animation: tick-bob 200ms ease-in-out infinite alternate;
+    }
+    /* Landing back home. Squash and stretch from the feet (transform-origin is at its feet). */
+    .tick-buddy:global(.is-landing) .tick-body {
+      animation: tick-land 950ms linear;
+    }
+    .tick-buddy:global(.is-landing) .tick-eyes {
+      animation: tick-land-blink 950ms linear;
+    }
+    .tick-buddy:global(.is-landing) .tick-puff-l {
+      animation: tick-puff-l 950ms ease-out;
+    }
+    .tick-buddy:global(.is-landing) .tick-puff-r {
+      animation: tick-puff-r 950ms ease-out;
+    }
+  }
+  @keyframes tick-leg-a {
+    from {
+      d: path('M14 35 L10 41');
+    }
+    to {
+      d: path('M14 35 L16 41');
+    }
+  }
+  @keyframes tick-leg-b {
+    from {
+      d: path('M20 35 L24 41');
+    }
+    to {
+      d: path('M20 35 L18 41');
+    }
+  }
+  @keyframes tick-bob {
+    to {
+      transform: translateY(-3px) rotate(-2deg);
+    }
+  }
+  @keyframes tick-land {
+    0% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    22% {
+      transform: translateY(-18px) scale(0.95, 1.07);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    40% {
+      transform: translateY(0) scale(1.2, 0.76);
+      animation-timing-function: ease-out;
+    }
+    56% {
+      transform: translateY(-4px) scale(0.93, 1.09);
+      animation-timing-function: ease-in-out;
+    }
+    68% {
+      transform: translateY(0) scale(1.04, 0.97);
+      animation-timing-function: ease-in-out;
+    }
+    80% {
+      transform: rotate(-7deg);
+      animation-timing-function: ease-in-out;
+    }
+    90% {
+      transform: rotate(5deg);
+      animation-timing-function: ease-in-out;
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes tick-land-blink {
+    0%,
+    38%,
+    54%,
+    100% {
+      transform: scaleY(1);
+    }
+    44% {
+      transform: scaleY(0.15);
+    }
+  }
+  @keyframes tick-puff-l {
+    0%,
+    38% {
+      opacity: 0;
+      transform: none;
+    }
+    44% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-10px, -3px) scale(1.7);
+    }
+  }
+  @keyframes tick-puff-r {
+    0%,
+    38% {
+      opacity: 0;
+      transform: none;
+    }
+    44% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(10px, -3px) scale(1.7);
+    }
+  }
+  @keyframes tick-hop {
+    40% {
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes tick-blink {
+    0%,
+    95%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes tick-flinch {
+    30% {
+      transform: translateY(-6px) rotate(6deg);
+    }
+  }
+  @media print {
+    .tick-buddy,
+    .tick-card,
+    .tick-toast {
+      display: none;
+    }
+  }
+</style>

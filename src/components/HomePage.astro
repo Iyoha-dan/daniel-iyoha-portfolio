@@ -8,6 +8,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import WorkIndex from '../components/WorkIndex.astro';
 import BugHunt from '../components/BugHunt.astro';
 import StatsCard from '../components/StatsCard.astro';
+import Tick from '../components/Tick.astro';
 import { pathFor, profileFor, ui, type Lang } from '../i18n';
 
 interface Props {
@@ -140,6 +141,8 @@ const personData = {
       {
         // A run with no tests (a filtered or broken run) would show an empty panel, so skip it.
         run && testLines.length > 0 && (
+          <div class="term-wrap">
+          <Tick lang={lang} />
           <figure class="term" aria-label={t.hero.panelLabel}>
             <details id="test-run" open>
             {/* Phones get this one-line result instead of the full list (see the script below). */}
@@ -221,6 +224,7 @@ const personData = {
               <a href={`${person.repo}/blob/main/tests/site.spec.ts`} {...external}>{t.hero.readTests}</a>
             </figcaption>
           </figure>
+          </div>
         )
       }
       <script>
@@ -551,7 +555,11 @@ const personData = {
     display: none;
   }
 
-  /* Terminal panel */
+  /* Terminal panel. The wrapper holds the tick on its top edge (the panel itself clips). */
+  .term-wrap {
+    position: relative;
+    min-width: 0;
+  }
   .term {
     margin: 0;
     background: var(--term);

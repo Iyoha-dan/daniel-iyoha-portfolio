@@ -1098,3 +1098,91 @@ test.describe('3D desk', () => {
     });
   });
 });
+
+test.describe('tick', () => {
+  // Reduced motion: it jumps instead of walking, so the tests don't wait on animations.
+  test.use({ reducedMotion: 'reduce' });
+  const tick = (page) => page.locator('[data-tick]');
+  const center = async (loc) => {
+    const r = (await loc.boundingBox())!;
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+  // Picks the tick up and lets go with its feet on `to`.
+  const dragTo = async (page, to: { x: number; y: number }) => {
+    const from = await center(tick(page));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 20, from.y + 10, { steps: 4 });
+    await page.mouse.move(to.x, to.y - 20, { steps: 10 });
+    await page.mouse.up();
+  };
+  const atHome = (page) => expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+
+  test('sits on the top edge of the test panel, hidden from screen readers', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tick(page)).toBeVisible();
+    await expect(tick(page)).toHaveAttribute('aria-hidden', 'true');
+    const t = (await tick(page).boundingBox())!;
+    const panel = (await page.locator('.term').boundingBox())!;
+    expect(Math.abs(t.y + 41 - panel.y)).toBeLessThanOrEqual(6);
+    // Resting, it covers nothing: no text or button under it.
+    const under = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).map((e) => e.tagName), { x: t.x + t.width / 2, y: t.y + 10 });
+    expect(under.filter((tag) => ['BUTTON', 'A', 'H1', 'P'].includes(tag))).toEqual([]);
+  });
+
+  test('dropped on a closed project row, it opens that row and goes home', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 2600 });
+    const p = projects[2];
+    const btn = page.locator(`[data-row][data-slug="${p.slug}"] [data-row-btn]`);
+    await expect(btn).toHaveAttribute('aria-expanded', 'false');
+    await dragTo(page, await center(btn));
+    await expect(btn).toHaveAttribute('aria-expanded', 'true');
+    await atHome(page);
+  });
+
+  test('dropped on the broken headline, it runs the tests and puts it back', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('[data-break]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-headline', 'broken');
+    await dragTo(page, await center(page.locator('#hero-title')));
+    await expect(page.locator('html')).not.toHaveAttribute('data-headline');
+    await atHome(page);
+  });
+
+  test('dropped on the intact headline, it reports a pass', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await dragTo(page, await center(page.locator('#hero-title')));
+    await expect(page.locator('[data-tick-toast]')).toBeVisible();
+    await expect(page.locator('[data-tick-toast]')).toBeHidden({ timeout: 5000 });
+    await atHome(page);
+  });
+
+  test('dropped anywhere else, it goes straight home', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await dragTo(page, { x: 700, y: 860 });
+    await atHome(page);
+    await expect(page.locator('.tick-can')).toHaveCount(0);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('tap it, then tap a project to check it', async ({ page }) => {
+      await tick(page).tap();
+      await expect(page.locator('[data-tick-card]')).toBeVisible();
+      const btn = page.locator(`[data-row][data-slug="${projects[3].slug}"] [data-row-btn]`);
+      await btn.tap();
+      await expect(btn).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('[data-tick-card]')).toBeHidden();
+      await atHome(page);
+    });
+
+    test('"Put it back" puts it down without checking anything', async ({ page }) => {
+      await tick(page).tap();
+      await page.getByRole('button', { name: 'Put it back' }).tap();
+      await expect(page.locator('[data-tick-card]')).toBeHidden();
+      await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
+      await expect(tick(page)).not.toHaveClass(/is-lifted/);
+    });
+  });
+});
