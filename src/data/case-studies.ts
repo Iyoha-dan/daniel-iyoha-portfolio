@@ -112,6 +112,42 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
   },
 
+  'lagos-in-3d': {
+    lede: 'A concept piece to show 3D and scroll motion on the web. Owa is a same-day parcel service I made up; the site follows one of its parcels across Lagos in a low-poly 3D map, from a kiosk in Yaba to a door on Victoria Island. The brand is invented, but the route, the danfo and the junctions are the Lagos I know.',
+    facts: [
+      { label: 'Role', value: 'Designed and built it' },
+      { label: 'Type', value: 'Concept site, one page' },
+      { label: 'Brand', value: 'Invented for the piece' },
+    ],
+    sections: [
+      {
+        heading: 'The idea',
+        paragraphs: [
+          'Parcel tracking usually means a list of timestamps. Here the tracking is the page: each stop on the route is a section, and as you scroll, a danfo carries the parcel along the map. At Obalende it is handed to a runner, who takes it the rest of the way in a small van.',
+          'I sketched three directions first (a golden-hour street, a route map and a night chase) and built the route map, the clearest of the three on a phone.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          'The map in Three.js: roads, the lagoon, Third Mainland Bridge and the five stops built in code, plus free (CC0) building and car models packed down to 680 KB and drawn efficiently, so a mid-range phone keeps up.',
+          'Scroll drives everything (GSAP ScrollTrigger with Lenis): the camera follows the danfo, drops to street level at each stop and lifts back to the overview between them. The words stay real HTML; the 3D sits behind them.',
+          'Ojuelegba as a real junction rather than a quiet suburb: a flyover overhead, traders’ umbrellas on the corners, a queue of danfos and shops built up to the pavement.',
+          'A theme switch: the sun or moon rises out of the button and the new theme spreads from it. In the 3D map the reveal lands at dusk (or dawn), then settles into night, and the street lamps come on.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          '13 Playwright tests run against the built site in Chrome: the danfo reaches each stop as you scroll, the words are HTML and not drawn into the 3D, the tracker example works, and the theme switch works halfway down the route.',
+          'No WebGL, or a request for reduced motion: the page shows still pictures of each stop instead, and never downloads the 3D code. The theme switch is instant for reduced motion.',
+          'On phones the opening map is a picture first; the 3D starts on the first touch or scroll. That took phone Lighthouse performance from 76 to 100.',
+          'Checked on desktop and phone in light and dark, including the middle of the route, where the camera is close to the street.',
+        ],
+      },
+    ],
+  },
+
   drewsvisualz: {
     lede: 'A website for a Lagos photographer who shoots portraits, graduations, weddings, events and church. His clients book him on WhatsApp and open his links on their phones, so the site is built phone first around one action: book a shoot on WhatsApp.',
     facts: [

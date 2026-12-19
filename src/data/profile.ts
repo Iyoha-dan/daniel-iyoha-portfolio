@@ -209,6 +209,41 @@ export const projects: Project[] = [
     shots: 'drewsvisualz',
   },
   {
+    slug: 'lagos-in-3d',
+    accent: '#1e5f69',
+    stat: 'Lighthouse 100 · 100 · 100 · 100',
+    group: 'web',
+    kind: 'Concept · 3D scroll story',
+    title: 'Lagos in 3D',
+    role: 'Designed and built it',
+    summary:
+      'A concept site for Owa, a same-day parcel service I made up to tell the story. As you scroll, a danfo carries one parcel across a low-poly 3D Lagos: from a kiosk in Yaba, through Ojuelegba and over Third Mainland Bridge, to a door on Victoria Island.',
+    built: [
+      'A 3D map of the route in Three.js, driven by scroll: the camera follows the danfo and drops to street level at each of the five stops',
+      'Ojuelegba as a real junction: a flyover overhead, traders’ umbrellas on the corners and a queue of danfos',
+      'A theme switch where the sun or moon rises out of the button, the new theme spreads from it, and the map passes through dusk or dawn',
+      'Free (CC0) building and car models, packed down to 680 KB',
+    ],
+    checked: [
+      '13 Playwright tests, including the theme switch halfway down the route',
+      'A still version for browsers without 3D and for visitors who ask for reduced motion',
+      'Phones see a picture of the opening map first, so the page is quick before the 3D loads',
+    ],
+    scores: {
+      date: 'Dec 2026',
+      values: [
+        { label: 'Performance', value: 100 },
+        { label: 'Accessibility', value: 100 },
+        { label: 'Best practices', value: 100 },
+        { label: 'SEO', value: 100 },
+      ],
+    },
+    stack: ['Astro', 'Three.js', 'GSAP ScrollTrigger', 'Lenis', 'Motion', 'Playwright', 'Firebase Hosting'],
+    link: { href: 'https://owa-lagos-3d.web.app', label: 'owa-lagos-3d.web.app' },
+    shots: 'lagos-in-3d',
+    note: 'A concept piece: Owa is an invented brand, not a real company.',
+  },
+  {
     slug: 'linkhut',
     stat: '63 test cases · 2 bugs logged',
     group: 'qa',

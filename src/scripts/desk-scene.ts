@@ -173,6 +173,29 @@ function build(id: string): Built {
       [cx, cy, top] = [161, 24, 20];
       break;
     }
+    case 'danfo': {
+      // A toy danfo from Lagos in 3D, parcel on the roof rack. Picked, its engine idles.
+      const shell = new Group();
+      g.add(shell);
+      box(shell, 98, 24, 1.8, 26, 12, 9, { color: '#ffd84a' });
+      box(shell, 97.8, 23.8, 3.6, 26.4, 12.4, 1.2, { color: INK });
+      box(shell, 99.5, 23.85, 6.2, 19, 12.3, 3, { color: '#24313a', rough: 0.4 });
+      box(shell, 123.85, 25, 6.2, 0.4, 10, 3, { color: '#24313a', rough: 0.4 });
+      box(shell, 101, 25, 10.8, 18, 10, 0.6, { color: INK });
+      box(shell, 105, 27, 11.4, 8, 6, 4, { color: '#c8935a' });
+      decal(shell, 15.4, 108.2, 109.8, 27, 33, { color: '#ffd84a' });
+      for (const [wx, wy] of [[102.5, 24], [119.5, 24], [102.5, 36], [119.5, 36]]) {
+        const wheel = new Mesh(new CylinderGeometry(0.24, 0.24, 0.16, 10), material({ color: INK }));
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set((wx - 100) * S, 0.24, (wy - 55) * S);
+        g.add(shadowy(wheel));
+      }
+      idle = (t) => {
+        shell.position.y = Math.abs(Math.sin(t * 19)) * 0.012;
+      };
+      [cx, cy, top] = [111, 30, 18];
+      break;
+    }
     case 'chart': {
       box(g, 38, 72, 0, 34, 24, 0.6, { color: '#ffffff' });
       [8, 13, 10, 16].forEach((h, i) => box(g, 44 + i * 7, 82, 0.6, 4, 4, h, { color: '#2a4bff' }));
@@ -238,7 +261,7 @@ function build(id: string): Built {
   return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle };
 }
 
-export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
+export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
 
 export function createDesk(o: Options): DeskScene {
   const { container, tag } = o;

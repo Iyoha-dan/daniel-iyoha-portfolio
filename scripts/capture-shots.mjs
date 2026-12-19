@@ -9,6 +9,9 @@ const sites = [
   { slug: 'ellanielos', url: 'https://ellanielos.com.ng' },
   { slug: 'chidinma', url: 'https://dinmajj.github.io' },
   { slug: 'drewsvisualz', url: 'https://drewsvisualz.web.app' },
+  // 3D page: ask for the 3D view (reduced motion would show its still version), give the models time
+  // to load, and keep its fixed live card, which is part of the design.
+  { slug: 'lagos-in-3d', url: 'https://owa-lagos-3d.web.app/?view=3d&theme=light', wait: 6000, keepFixed: true },
 ];
 const only = process.argv[2];
 const views = [
@@ -24,9 +27,9 @@ for (const site of sites.filter((s) => !only || s.slug === only)) {
     const page = await browser.newPage({ viewport: view.viewport, deviceScaleFactor: view.scale, reducedMotion: 'reduce' });
     await page.goto(site.url, { waitUntil: 'networkidle' });
     // Let entrance animations and web fonts settle before the capture.
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(site.wait ?? 1500);
     // Hide floating corner widgets (chat launchers, host badges) so they don't cover the design.
-    await page.evaluate(() => {
+    if (!site.keepFixed) await page.evaluate(() => {
       for (const el of document.querySelectorAll('body *')) {
         const style = getComputedStyle(el);
         if (style.position !== 'fixed') continue;

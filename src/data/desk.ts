@@ -34,6 +34,7 @@ export const deskItems: DeskItem[] = [
   project('phone', 'Phone', 'MoneyGuard', 'moneyguard-launch'),
   project('shirt', 'Folded T-shirt', 'Ellanielos', 'ellanielos'),
   project('camera', 'Camera', 'DREWSVISUALZ', 'drewsvisualz'),
+  project('danfo', 'Toy danfo', 'Lagos in 3D', 'lagos-in-3d'),
   project('chart', 'Printed chart', 'Chidinma Onyeri', 'chidinma'),
   project('jar', 'Bug jar', 'Linkhut QA', 'linkhut'),
   {

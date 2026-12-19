@@ -53,6 +53,7 @@ const deProjects: Record<string, Partial<Project>> = {
   },
   ellanielos: { kind: 'Website für ein kleines Unternehmen' },
   chidinma: { kind: 'Persönliches Portfolio · Datenanalystin' },
+  'lagos-in-3d': { kind: 'Konzept · 3D-Scroll-Story' },
   drewsvisualz: { kind: 'Website für einen Fotografen' },
   linkhut: { kind: 'QA School · Team-Testprogramm', stat: '63 Testfälle · 2 Bugs gemeldet', builtBy: 'Plattform von Linkhut' },
 };
