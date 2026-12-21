@@ -3,9 +3,17 @@ import { hireRoutes, projects, testimonials } from '../src/data/profile';
 import { caseStudies } from '../src/data/case-studies';
 import { deskItems } from '../src/data/desk';
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
   // Tests never write to the real feedback database.
   await page.route('**/firestore.googleapis.com/**', (route) => route.fulfill({ status: 200, body: '{}' }));
+  // The loading screen plays on the first page of a visit. Every test but its own starts after it,
+  // so nothing waits on it (the 'intro' tests at the end of this file cover it).
+  if (testInfo.titlePath.includes('intro')) return;
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem('intro-seen', '1');
+    } catch {}
+  });
   await page.goto('/');
 });
 
@@ -1184,5 +1192,82 @@ test.describe('tick', () => {
       await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
       await expect(tick(page)).not.toHaveClass(/is-lifted/);
     });
+  });
+});
+
+test.describe('intro', () => {
+  // These tests start a fresh visit themselves (the beforeEach above leaves them alone).
+  // 'commit': look as soon as the page starts drawing, while the intro is still playing.
+  const screen = (page) => page.locator('[data-intro-screen]');
+  const html = (page) => page.locator('html');
+  const visit = (page, url: string) => page.goto(url, { waitUntil: 'commit' });
+
+  test('plays on the first page of a visit and lands in the header logo', async ({ page }) => {
+    await visit(page, '/');
+    await expect(screen(page)).toBeVisible();
+    // The page is all there underneath, and the intro is hidden from screen readers.
+    await expect(page.locator('#hero-title')).toBeAttached();
+    await expect(screen(page)).toHaveAttribute('aria-hidden', 'true');
+    await expect(html(page)).toHaveAttribute('data-intro-end', 'played', { timeout: 5000 });
+    await expect(screen(page)).toHaveCount(0);
+    // It did the logo's cursor→tick, so the header logo shows, already ticked, and doesn't blink again.
+    await expect(page.locator('.top .brand .logo')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.top .logo-tick')).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('.top .logo-tick')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.top .logo-cursor')).toHaveCSS('opacity', '0');
+    // Once a visit: a reload goes straight to the page.
+    await page.reload();
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+    await expect(screen(page)).toBeHidden();
+  });
+
+  test('a key, a click or a scroll skips it at once', async ({ page }) => {
+    for (const act of [
+      () => page.keyboard.press('Escape'),
+      () => page.mouse.click(20, 400),
+      () => page.mouse.wheel(0, 300),
+    ]) {
+      await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+      await visit(page, '/');
+      await expect(screen(page)).toHaveAttribute('data-state', 'playing');
+      await act();
+      await expect(html(page)).toHaveAttribute('data-intro-end', 'skipped');
+      await expect(screen(page)).toHaveCount(0);
+    }
+  });
+
+  test('is skipped with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+    await expect(screen(page)).toBeHidden();
+    // The header logo is ticked straight away, as on any page with reduced motion.
+    await expect(page.locator('.top .logo-tick')).toHaveCSS('opacity', '1');
+  });
+
+  test('is skipped when a visit starts at a section, and that uses up the visit', async ({ page }) => {
+    await page.goto('/#work');
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+    await expect(page.locator('#work h2')).toBeInViewport();
+    await page.goto('/');
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+  });
+
+  test('plays on the German homepage only, and any first page uses up the visit', async ({ page }) => {
+    await page.goto('/websites');
+    await expect(screen(page)).toHaveCount(0);
+    await page.goto('/');
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+    await page.evaluate(() => sessionStorage.clear());
+    await visit(page, '/de');
+    await expect(screen(page)).toBeVisible();
+    await expect(screen(page).locator('[data-intro-skip]')).toHaveText('Überspringen');
+  });
+
+  test('?intro=0 never shows it and ?intro=1 shows it again', async ({ page }) => {
+    await page.goto('/?intro=0');
+    await expect(html(page)).not.toHaveClass(/has-intro/);
+    await visit(page, '/?intro=1');
+    await expect(screen(page)).toBeVisible();
   });
 });

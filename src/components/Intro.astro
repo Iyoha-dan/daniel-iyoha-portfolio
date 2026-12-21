@@ -1,0 +1,212 @@
+---
+// The loading screen, "Typed & tested" (picked from the "Portfolio intro sketch" canvas, Dec 2026):
+// the logo types itself big in the middle, the cursor turns into the tick, and the logo shrinks into
+// its place in the header while the page shows through. A thin green line under it is the real
+// loading progress (scripts/intro.ts). About 1.2 s; any key, click, tap, wheel or scroll skips it.
+//
+// Once a visit, on the homepages only, never with reduced motion or when a visit starts at a
+// section (the head script in Base.astro decides, and sets `has-intro` before the first paint).
+// On that visit the header logo arrives already ticked: the intro has done its cursor→tick.
+//
+// The letters, tick and hat come from Logo.astro, so the two logos can't drift apart.
+import logoSource from './Logo.astro?raw';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+
+const viewBox = logoSource.match(/viewBox="([^"]+)"/)![1];
+const letterPath = logoSource.match(/<path d="([^"]+)" fill="currentColor"/)![1];
+const tickPath = logoSource.match(/<path class="logo-tick" d="([^"]+)"/)![1];
+const cursor = logoSource.match(/<rect class="logo-cursor" ([^/]+)\/>/)![1];
+const attr = (name: string) => cursor.match(new RegExp(`${name}="([^"]+)"`))![1];
+const tickWidth = logoSource.match(/class="logo-tick"[^>]* stroke-width="(\d+)"/)![1];
+const hat = logoSource.match(/<g class="logo-hat" transform="([^"]+)">([\s\S]*?)<\/g>/)!;
+
+// One path per letter, so they can be typed one by one. Each glyph of the mono font is 600 units
+// wide from the left of the viewBox; a letter's dot or hole is a subpath of that letter.
+const minX = Number(viewBox.split(' ')[0]);
+const letters: string[] = [];
+for (const sub of letterPath.split(/(?=M)/)) {
+  const i = Math.floor((Number(sub.match(/^M(-?[\d.]+)/)![1]) - minX) / 600);
+  letters[i] = (letters[i] ?? '') + sub;
+}
+
+const skipLabel = lang === 'de' ? 'Überspringen' : 'Skip';
+---
+
+<div class="intro" data-intro-screen aria-hidden="true">
+  <div class="intro-paper" data-intro-paper></div>
+  <svg class="intro-logo" data-intro-logo viewBox={viewBox} focusable="false">
+    <g class="intro-hat"><g transform={hat[1]} set:html={hat[2]} /></g>
+    {letters.map((d, i) => <path class="intro-letter" style={`--i:${i}`} d={d} fill="currentColor" />)}
+    <rect class="intro-cursor" x={attr('x')} y={attr('y')} width={attr('width')} height={attr('height')} fill="currentColor" />
+    <path class="intro-tick" data-intro-tick d={tickPath} fill="none" stroke-width={tickWidth} stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+  <span class="intro-line" data-intro-fade><span data-intro-line></span></span>
+  <button class="intro-skip" type="button" tabindex="-1" data-intro-skip data-intro-fade>{skipLabel}</button>
+</div>
+
+<style>
+  .intro {
+    display: none;
+  }
+  :global(html.has-intro) .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(22px, 4vh, 36px);
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    color: var(--ink);
+  }
+  /* Its own layer, so the paper can fade while the logo is still flying. */
+  .intro-paper {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--paper);
+  }
+  /* The header logo waits under the paper until the big one lands on it. */
+  :global(html.has-intro .top .brand .logo) {
+    opacity: 0;
+  }
+  /* The intro did the cursor→tick, so the header logo doesn't do it again on this page.
+     (!important: Logo.astro's scoped rule is more specific than anything written from here.) */
+  :global(html.intro-played .logo-animate .logo-cursor),
+  :global(html.intro-played .logo-animate .logo-tick) {
+    animation: none !important;
+  }
+
+  .intro-logo {
+    display: block;
+    width: min(320px, 56vw);
+    height: auto;
+    overflow: visible;
+    transform-origin: 0 0;
+  }
+  .intro-tick {
+    stroke: var(--pass);
+  }
+  .intro-cursor {
+    opacity: 0;
+  }
+  .intro-hat {
+    display: none;
+  }
+  :global(:root[data-season='christmas']) .intro-hat {
+    display: inline;
+  }
+
+  /* Typed at about 18 keys a second with the cursor running ahead of the letters, one blink, then
+     the cursor turns into the tick. Each piece's own style is how it ends; the animations only say
+     how it gets there. (Timings here and in the cursor's keyframes go together.) */
+  :global(html.has-intro) .intro-letter {
+    animation: intro-key 1ms linear calc(40ms + var(--i) * 55ms) both;
+  }
+  :global(html.has-intro) .intro-cursor {
+    animation: intro-cursor 540ms step-end both;
+  }
+  :global(html.has-intro) .intro-tick,
+  :global(html.has-intro) .intro-hat {
+    transform-box: fill-box;
+    transform-origin: 50% 60%;
+    animation: intro-tick 300ms var(--ease-out) 540ms both;
+  }
+  @keyframes intro-key {
+    from {
+      opacity: 0;
+    }
+  }
+  /* One glyph is 600 units wide: the cursor starts where the "i" will be and steps one glyph to the
+     right as each letter lands (40, 95, 150, 205, 260 ms), then blinks once and gives way at 540 ms. */
+  @keyframes intro-cursor {
+    0% {
+      opacity: 1;
+      transform: translateX(-2864px);
+    }
+    7.4% {
+      transform: translateX(-2264px);
+    }
+    17.6% {
+      transform: translateX(-1664px);
+    }
+    27.8% {
+      transform: translateX(-1064px);
+    }
+    38% {
+      transform: translateX(-464px);
+    }
+    48.1% {
+      opacity: 1;
+      transform: none;
+    }
+    73.3% {
+      opacity: 0;
+    }
+    81.1% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes intro-tick {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+  }
+
+  .intro-line {
+    display: block;
+    width: min(180px, 34vw);
+    height: 3px;
+    border-radius: 2px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .intro-line span {
+    display: block;
+    height: 100%;
+    background: var(--pass);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  .intro-skip {
+    position: absolute;
+    right: var(--gutter);
+    bottom: clamp(20px, 4vh, 36px);
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font: 500 14px var(--sans);
+    cursor: pointer;
+  }
+  .intro-skip:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  @media print {
+    .intro {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { runIntro } from '../scripts/intro';
+  runIntro();
+</script>

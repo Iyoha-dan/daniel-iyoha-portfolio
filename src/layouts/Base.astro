@@ -8,6 +8,7 @@ import monoFont from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-no
 import monoMediumFont from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2?url';
 import { alternatesFor, ui, type Lang } from '../i18n';
 import Season from '../components/Season.astro';
+import Intro from '../components/Intro.astro';
 
 interface Props {
   title: string;
@@ -15,8 +16,10 @@ interface Props {
   // Private pages (the inbox) ask search engines not to list them.
   noindex?: boolean;
   lang?: Lang;
+  // The homepages play the loading screen on the first page of a visit (components/Intro.astro).
+  intro?: boolean;
 }
-const { title, description, noindex = false, lang = 'en' } = Astro.props;
+const { title, description, noindex = false, lang = 'en', intro = false } = Astro.props;
 // The build writes /websites.html, but Firebase serves (and 301-redirects to) /websites, so
 // canonical and og:url use the clean address.
 const cleanPath = Astro.url.pathname.replace(/\.html$/, '').replace(/(^|\/)index$/, '$1') || '/';
@@ -27,7 +30,7 @@ const alternates = alternatesFor(enPath);
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-intro={intro ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -83,9 +86,24 @@ const alternates = alternatesFor(enPath);
         const ask = new URLSearchParams(location.search).get('season');
         if (ask === 'christmas' || (ask !== 'off' && new Date().getMonth() === 11)) document.documentElement.dataset.season = 'christmas';
       })();
+      // The loading screen: once a visit, on the homepages only. The first page of a visit uses up
+      // the visit, whichever page it is. Never with reduced motion, or when the visit starts at a
+      // section (#work). ?intro=1 shows it again, ?intro=0 never. Tests mark it seen (intro-seen).
+      (() => {
+        const d = document.documentElement;
+        const ask = new URLSearchParams(location.search).get('intro');
+        let seen = '1';
+        try {
+          seen = sessionStorage.getItem('intro-seen');
+          sessionStorage.setItem('intro-seen', '1');
+        } catch {}
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (d.hasAttribute('data-intro') && !reduce && ask !== '0' && (ask === '1' || (!seen && !location.hash))) d.classList.add('has-intro', 'intro-played');
+      })();
     </script>
   </head>
   <body>
+    {intro && <Intro lang={lang} />}
     <a class="skip" href="#main">{ui[lang].skip}</a>
     {!noindex && <Season />}
     <slot />
