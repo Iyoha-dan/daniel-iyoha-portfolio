@@ -1,9 +1,9 @@
 ---
-// The tick from the logo, alive. On the homepage it sits on the test panel (perch) and hops down
-// once you scroll; everywhere else on the main pages it walks along the bottom edge of the screen
-// as you scroll. Drag it onto a heading or a project and it checks it; on phones, tap it, then tap
-// what to check (src/scripts/tick.ts). It is decoration: hidden from screen readers, and nothing
-// needs it.
+// The tick from the logo, alive: it tests the page as you read it. On the homepage it starts on the
+// test panel (perch), elsewhere beside the title; it hops to each section you reach, checks one
+// thing and stamps the heading. Drag it onto a heading or a project and it checks that; on phones,
+// tap it, then tap what to check (src/scripts/tick.ts). It is decoration: hidden from screen
+// readers, and nothing needs it.
 import TickArt from './TickArt.astro';
 import { ui, type Lang } from '../i18n';
 
@@ -17,13 +17,12 @@ const t = ui[lang].hero;
 ---
 
 {perch && <span class="tick-home" data-tick-home aria-hidden="true"></span>}
-<div class:list={['tick-buddy', { 'is-floor': !perch }]} data-tick aria-hidden="true">
+<div class:list={['tick-buddy', { 'is-out': !perch }]} data-tick data-words={JSON.stringify(ui[lang].tick)} aria-hidden="true">
   <TickArt />
 </div>
 <p class="tick-toast" data-tick-toast hidden aria-hidden="true">
   <span class="tick-toast-mark" data-tick-mark>✓</span>
   <span data-tick-what></span>
-  <span class="tick-toast-dim" data-tick-result></span>
 </p>
 <div class="tick-card" data-tick-card hidden>
   <p>{t.tickPick}</p>
@@ -77,29 +76,69 @@ const t = ui[lang].hero;
     pointer-events: none;
   }
 
-  /* Off the panel: walking along the bottom edge, or out checking something. The pale outline keeps
-     its legs visible over dark parts of the page. */
-  .tick-buddy:not(:global(.is-floor)):not(:global(.is-away)) :global(.tick-halo) {
+  /* Off the panel: beside a heading, in the page (it scrolls with it), or out checking something. The
+     pale outline keeps its legs visible over dark parts of the page. */
+  .tick-buddy:not(:global(.is-out)):not(:global(.is-away)) :global(.tick-halo) {
     display: none;
   }
-  .tick-buddy:global(.is-floor) {
-    position: fixed;
-    top: auto;
+  .tick-buddy:global(.is-out) {
     right: auto;
-    bottom: 1px;
     left: 0;
-    z-index: 41;
-    translate: 24px 0;
+    z-index: 5;
   }
   @media (max-width: 720px) {
-    .tick-buddy:global(.is-floor) {
-      width: 32px;
-      height: 31px;
-      translate: 12px 0;
+    .tick-buddy:is(:global(.is-out), :global(.is-away)) {
+      width: 36px;
+      height: 35px;
     }
   }
-  :global(html:not(.js)) .tick-buddy:global(.is-floor) {
+  :global(html:not(.js)) .tick-buddy:global(.is-out) {
     display: none;
+  }
+
+  /* After a heading's last word: takes no room, and holds the stamp once the check is done. */
+  :global(.tick-anchor) {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 0;
+  }
+  :global(.tick-anchor)::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    bottom: 2px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--stamp, var(--pass)) var(--stamp-mark) center / 15px no-repeat;
+    opacity: 0;
+  }
+  :global(.tick-anchor.is-tight)::before {
+    left: -20px;
+    bottom: 0.85em;
+  }
+  :global(.tick-anchor.is-pass) {
+    --stamp-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4' fill='none' stroke='%23fbfaf7' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  /* A darker mark on the bright green: on dark bands, and everywhere in the dark theme. */
+  :global(.tick-anchor.is-pass.on-dark) {
+    --stamp: #5fd09a;
+    --stamp-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4' fill='none' stroke='%2313281e' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  :global(.tick-anchor.is-fail) {
+    --stamp: #c0392b;
+    --stamp-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4 12 12 M12 4 4 12' fill='none' stroke='%23fbfaf7' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  :global(.tick-anchor:is(.is-pass, .is-fail))::before {
+    opacity: 1;
+  }
+  @media (max-width: 720px) {
+    :global(.tick-anchor)::before {
+      width: 20px;
+      height: 20px;
+      background-size: 12px;
+    }
   }
 
   /* Things it can check get a dashed outline while it's picked up; the one under it, a tint. */
@@ -112,34 +151,42 @@ const t = ui[lang].hero;
     background-color: color-mix(in srgb, var(--pass) 10%, transparent);
   }
 
-  /* The passing line for an intact headline: a short bar at the bottom of the screen. */
+  /* What it found: beside it, or at the bottom of the screen on phones. */
   .tick-toast {
     position: fixed;
     left: 50%;
-    bottom: 64px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 32px);
     transform: translateX(-50%);
     z-index: 61;
-    white-space: nowrap;
+    width: max-content;
+    line-height: 1.4;
+    text-wrap: balance;
     display: flex;
     align-items: center;
     gap: 8px;
     margin: 0;
     padding: 8px 14px;
-    border-radius: 999px;
+    border-radius: 18px;
     background: var(--term);
     color: var(--term-text, #e9e8e1);
-    box-shadow: inset 0 0 0 1px var(--edge);
+    box-shadow: inset 0 0 0 1px #48473f;
     font-family: var(--mono);
     font-size: 0.82rem;
     pointer-events: none;
+  }
+  .tick-toast:global(.is-beside) {
+    position: absolute;
+    bottom: auto;
+    transform: none;
+    z-index: 6;
   }
   .tick-toast-mark {
     color: var(--term-pass, #5fd09a);
     font-weight: 600;
   }
-  .tick-toast-dim {
-    color: var(--term-dim, #9b998e);
+  .tick-toast-mark:global(.is-bad) {
+    color: #ff8a7a;
   }
 
   /* Phones: after a tap, this card says what to do next. */
@@ -147,7 +194,7 @@ const t = ui[lang].hero;
     position: fixed;
     left: 16px;
     right: 16px;
-    bottom: 56px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
     z-index: 59;
     display: flex;
     flex-wrap: wrap;
@@ -167,6 +214,7 @@ const t = ui[lang].hero;
     font-size: 0.88rem;
   }
   .tick-toast[hidden],
+  .tick-toast-mark[hidden],
   .tick-card[hidden] {
     display: none;
   }
@@ -211,9 +259,24 @@ const t = ui[lang].hero;
     .tick-buddy:global(.is-walking) :global(.tick-body) {
       animation: tick-bob 200ms ease-in-out infinite alternate;
     }
-    /* Hopping between the panel and the bottom edge. */
-    .tick-buddy:global(.is-dropping) :global(.tick-body) {
-      animation: tick-land 640ms linear;
+    /* At a stop: touches down, looks the words over, nods; by the email link, a wiggle. */
+    .tick-buddy:global(.is-touching) :global(.tick-body) {
+      animation: tick-touch 420ms ease-out;
+    }
+    .tick-buddy:global(.is-looking) :global(.tick-pupils) {
+      animation: tick-look 640ms ease-in-out;
+    }
+    .tick-buddy:global(.is-nodding) :global(.tick-body) {
+      animation: tick-hop 420ms var(--ease-out);
+    }
+    .tick-buddy:global(.is-waving) :global(.tick-body) {
+      animation: tick-wave 900ms ease-in-out;
+    }
+    :global(.tick-anchor:is(.is-pass, .is-fail))::before {
+      animation: tick-stamp 420ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    }
+    .tick-toast {
+      animation: tick-say 260ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     /* Landing back home. Squash and stretch from the feet (transform-origin is at its feet). */
     .tick-buddy:global(.is-landing) :global(.tick-body) {
@@ -230,6 +293,7 @@ const t = ui[lang].hero;
     }
   }
   @media print {
+    :global(.tick-anchor),
     .tick-buddy,
     .tick-card,
     .tick-toast {

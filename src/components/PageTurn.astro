@@ -5,29 +5,16 @@
 // - data-turning (on <html>, while it runs): the runner below exists, and the page's own tick waits.
 // - data-turned (from then on): the header logo doesn't replay its cursor.
 // The part that must be there before the page is first drawn is in PageTurnHead.astro.
-// Also here: the green line along the bottom edge that shows how far down the page you are; the
-// tick walks on it (src/scripts/tick.ts).
 import TickArt from './TickArt.astro';
 ---
 
 <div class="turn" aria-hidden="true">
   <div class="turn-tick"><TickArt /></div>
 </div>
-<div class="walk-line" data-walk-line aria-hidden="true"></div>
 
 <style is:global>
   .turn {
     display: none;
-  }
-  .walk-line {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 40;
-    height: 4px;
-    background: var(--pass);
-    transform: scaleX(0);
-    transform-origin: 0 50%;
-    pointer-events: none;
   }
 
   /* While the page turns. The header is its own layer, so it stays still. */
@@ -56,12 +43,10 @@ import TickArt from './TickArt.astro';
     background: var(--pass);
   }
   :root[data-leaving] .tick-buddy,
-  :root[data-leaving] .walk-line,
   :root[data-turning] .tick-buddy,
-  :root[data-turning] .walk-line,
   /* and the phone menu covers the page */
   :root.menu-open .tick-buddy,
-  :root.menu-open .walk-line {
+  :root.menu-open .tick-toast {
     visibility: hidden;
   }
   .turn-tick {
@@ -106,11 +91,6 @@ import TickArt from './TickArt.astro';
     }
     to {
       transform: translate(calc(100vw - 22px), 64px);
-    }
-  }
-  @media print {
-    .walk-line {
-      display: none;
     }
   }
 </style>

@@ -20,7 +20,7 @@ const names = Object.fromEntries(deskItems.map((i) => [i.id, `${i.object} · ${i
 <section class="band" aria-labelledby="desk-title" data-desk-band data-names={JSON.stringify(names)}>
   <div class="wrap band-inner">
     <div class="band-text">
-      <h2 id="desk-title">{t.title.map((line, i) => <Fragment>{i > 0 && ' '}<span>{line}</span></Fragment>)}</h2>
+      <h2 id="desk-title" data-tick-stop="contrast">{t.title.map((line, i) => <Fragment>{i > 0 && ' '}<span>{line}</span></Fragment>)}</h2>
       <p>{t.text}</p>
       <a class="btn btn-lg open" href="/desk" hreflang="en">{t.open} <span aria-hidden="true">→</span></a>
     </div>

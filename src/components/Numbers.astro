@@ -41,9 +41,12 @@ const items = (
   <h2 id="stats-title" class="sr-only">{ui[lang].home.numbers}</h2>
   <ul>
     {
-      items.map(([n, what, from]) => (
+      items.map(([n, what, from], i) => (
         <li>
-          <span class="n" data-count={n}>{n}</span>
+          {/* The tick stands on the first one and says how the last test run went. */}
+          <span class="n" {...(i === 0 && run && { 'data-tick-stop': 'tests', 'data-passed': run.stats.expected, 'data-of': tests })}>
+            <span data-count={n}>{n}</span>
+          </span>
           <span class="what">{what}</span>
           <span class="from">{from}</span>
         </li>

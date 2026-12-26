@@ -262,7 +262,7 @@ const personData = {
     </section>
 
     <section class="wrap say" data-say>
-      <p>{say.map((w) => <Fragment><span class:list={{ green: w.green }}>{w.text}</span>{' '}</Fragment>)}</p>
+      <p data-tick-stop="fits">{say.map((w) => <Fragment><span class:list={{ green: w.green }}>{w.text}</span>{' '}</Fragment>)}</p>
       <a class="arrow-link" href={pathFor(lang, '/about')} data-astro-prefetch>{t.home.more} <span aria-hidden="true">→</span></a>
     </section>
 
@@ -274,7 +274,7 @@ const personData = {
             <Image src={wimikaDesktop} alt="" widths={[480, 960, 1440]} sizes="(min-width: 1180px) 860px, 78vw" class="wimika-d" />
             <Image src={wimikaPhone} alt="" widths={[160, 320, 480]} sizes="(min-width: 1180px) 220px, 24vw" class="wimika-m" />
           </span>
-          <h3>wimika.ng</h3>
+          <h3 data-tick-stop="pictures">wimika.ng</h3>
           <span class="card-kind">{t.home.wimika}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('wimika-website')}</span>
         </a>
@@ -326,7 +326,7 @@ const personData = {
   // The sentence lights up word by word as it rises through the middle of the screen.
   const box = document.querySelector<HTMLElement>('[data-say] p');
   if (box && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const words = [...box.querySelectorAll('span')];
+    const words = [...box.querySelectorAll<HTMLElement>(':scope > span')];
     let shown = -1;
     let queued = false;
     const light = () => {

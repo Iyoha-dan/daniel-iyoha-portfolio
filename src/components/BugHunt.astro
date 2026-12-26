@@ -108,7 +108,7 @@ const sums = [
 
 <section id="bug-hunt" class="hunt wrap gap-top" aria-labelledby="hunt-title" data-hunt data-state="ready" data-lang={lang} data-text={JSON.stringify(text)} data-parts={JSON.stringify(parts)}>
   <div class="intro">
-    <h2 id="hunt-title" class="big">{t.title}</h2>
+    <h2 id="hunt-title" class="big" data-tick-stop="fits">{t.title}</h2>
     <p class="lede-lg">{t.lede}</p>
     <ul class="rules">
       {
@@ -805,7 +805,7 @@ const sums = [
       scroll-margin-bottom: 180px;
     }
     :global(:root[data-hunting] .tick-buddy),
-    :global(:root[data-hunting] .walk-line) {
+    :global(:root[data-hunting] .tick-toast) {
       visibility: hidden;
     }
   }

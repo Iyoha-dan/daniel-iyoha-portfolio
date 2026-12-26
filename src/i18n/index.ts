@@ -245,6 +245,25 @@ export const ui = {
       caption: "This site's own Playwright suite. The panel is built from the latest real run.",
       readTests: 'Read the tests ↗',
     },
+    // What the tick says when it has checked something (src/scripts/tick.ts).
+    tick: {
+      contrast: 'contrast {n}:1, easy to read',
+      contrastBad: 'contrast {n}:1, hard to read',
+      fits: 'no words run off the screen',
+      fitsBad: 'words run off the screen: {n}',
+      pictures: '{n} of {of} pictures loaded',
+      tests: '{n} of {of} tests passed',
+      rows: '{n} of {of} rows big enough to tap',
+      headings: '{n} headings, all in order',
+      headingsBad: '{n} headings, some out of order',
+      headline: 'the headline is in one piece',
+      end: 'Say hello?',
+      endOne: '1 check, passed. Say hello?',
+      endAll: '{n} checks, all passed. Say hello?',
+      endBad: '{n} checks, {bad} failed. Say hello?',
+      hintMouse: 'Drag me onto a heading',
+      hintTouch: 'Tap me, then tap a heading',
+    },
     // *Stars* mark the green words; the sentence lights up as it scrolls into view.
     home: {
       say: 'I *test* software at a Nigerian fintech and I *build* websites. Every site I ship gets tested the way an app does: by scripts, on real phones, and by someone trying to *break* it.',
@@ -267,8 +286,8 @@ export const ui = {
     play: {
       lede: 'Made for fun, and all playable right here.',
       tick: 'And the tick',
-      tickMouse: 'Pick it up from the bottom of the screen and drop it on any heading. It checks that the words are easy to read against their background.',
-      tickTouch: 'Tap it at the bottom of the screen, then tap any heading. It checks that the words are easy to read against their background.',
+      tickMouse: 'It checks each section as you scroll. Pick it up and drop it on any other heading, and it checks that the words are easy to read against their background.',
+      tickTouch: 'It checks each section as you scroll. Tap it, then tap any other heading, and it checks that the words are easy to read against their background.',
     },
     about: {
       intro: 'I’m a QA tester at a Nigerian fintech who also builds production websites. I ship sites with the checks built in, and test products end to end before they launch.',
@@ -351,6 +370,24 @@ export const ui = {
       caption: 'Die eigene Playwright-Testsuite dieser Website. Das Panel zeigt den letzten echten Testlauf.',
       readTests: 'Tests ansehen ↗',
     },
+    tick: {
+      contrast: 'Kontrast {n}:1, gut lesbar',
+      contrastBad: 'Kontrast {n}:1, schlecht lesbar',
+      fits: 'kein Text ragt über den Rand',
+      fitsBad: 'Text ragt über den Rand: {n}',
+      pictures: '{n} von {of} Bildern geladen',
+      tests: '{n} von {of} Tests bestanden',
+      rows: '{n} von {of} Zeilen groß genug zum Tippen',
+      headings: '{n} Überschriften, alle in Ordnung',
+      headingsBad: '{n} Überschriften, Reihenfolge fehlerhaft',
+      headline: 'die Überschrift ist heil',
+      end: 'Schreiben Sie mir?',
+      endOne: '1 Prüfung bestanden. Schreiben Sie mir?',
+      endAll: '{n} Prüfungen bestanden. Schreiben Sie mir?',
+      endBad: '{n} Prüfungen, {bad} nicht bestanden. Schreiben Sie mir?',
+      hintMouse: 'Ziehen Sie mich auf eine Überschrift',
+      hintTouch: 'Erst mich antippen, dann eine Überschrift',
+    },
     home: {
       say: 'Ich *teste* Software bei einem nigerianischen Fintech und ich *baue* Websites. Jede davon wird geprüft wie eine App: von Skripten, auf echten Handys und von jemandem, der versucht, sie *kaputtzumachen.*',
       more: 'Mehr über mich',
@@ -371,8 +408,8 @@ export const ui = {
     play: {
       lede: 'Zum Spaß gemacht, und alles direkt hier spielbar.',
       tick: 'Und der Haken',
-      tickMouse: 'Nehmen Sie ihn vom unteren Bildschirmrand und lassen Sie ihn auf einer Überschrift los. Er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
-      tickTouch: 'Tippen Sie ihn am unteren Bildschirmrand an, dann eine Überschrift. Er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
+      tickMouse: 'Er prüft jeden Abschnitt, während Sie scrollen. Ziehen Sie ihn auf eine andere Überschrift, und er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
+      tickTouch: 'Er prüft jeden Abschnitt, während Sie scrollen. Tippen Sie erst ihn an, dann eine andere Überschrift, und er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
     },
     about: {
       intro: 'Ich bin QA-Tester bei einem nigerianischen Fintech und baue auch Websites für den echten Einsatz. Meine Websites kommen mit eingebauten Prüfungen, und Produkte teste ich vor dem Launch von Anfang bis Ende.',

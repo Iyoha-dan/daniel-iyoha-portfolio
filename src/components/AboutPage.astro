@@ -11,7 +11,7 @@ const [main, rest] = [experience.groups.slice(0, 2), experience.groups.slice(2)]
 
 <MainPage page="about" lang={lang} description={t.about.intro}>
   <section class="wrap page-top" aria-labelledby="about-title">
-    <h1 id="about-title" class="page-title">{t.nav.about}</h1>
+    <h1 id="about-title" class="page-title" data-tick-stop="contrast">{t.nav.about}</h1>
     <p class="intro">{t.about.intro}</p>
     <div class="actions">
       {person.cv && <a class="btn btn-solid" href="/cv">{t.contact.viewCv}</a>}
@@ -20,7 +20,7 @@ const [main, rest] = [experience.groups.slice(0, 2), experience.groups.slice(2)]
   </section>
 
   <section id="experience" class="wrap gap-top" aria-labelledby="exp-title">
-    <h2 id="exp-title" class="big">{t.about.role}</h2>
+    <h2 id="exp-title" class="big" data-tick-stop="headings">{t.about.role}</h2>
     <p class="lede-lg since">{t.about.since}</p>
     <p class="full-title">{t.about.fullTitle}: {experience.title}</p>
     <div class="groups">
@@ -45,7 +45,7 @@ const [main, rest] = [experience.groups.slice(0, 2), experience.groups.slice(2)]
   </section>
 
   <section id="skills" class="wrap gap-top" aria-labelledby="skills-title">
-    <h2 id="skills-title" class="big">{t.about.skills}</h2>
+    <h2 id="skills-title" class="big" data-tick-stop="fits">{t.about.skills}</h2>
     <dl>
       {skills.map((s) => (
         <div>

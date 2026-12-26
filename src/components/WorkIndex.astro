@@ -60,7 +60,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
   data-lenses={JSON.stringify(lensOrders)}
   data-showing={JSON.stringify(Object.fromEntries(lenses.map((id) => [id, id === 'all' ? t.showingAll : t.showing(t.lenses[id])])))}
 >
-  <h1 id="work-title" class="page-title">{ui[lang].nav.work}</h1>
+  <h1 id="work-title" class="page-title" data-tick-stop="contrast">{ui[lang].nav.work}</h1>
   <div class="work-head">
     <p class="lede-lg">{lede}</p>
     <div class="lens" role="group" aria-labelledby="lens-label">
@@ -102,7 +102,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                 aria-controls={`work-${p.slug}`}
                 data-row-btn
               >
-                <span class="row-title">{p.title}</span>
+                <span class="row-title" data-tick-stop={{ 0: 'rows', 5: 'fits' }[i]}>{p.title}</span>
                 <span class="row-kind"><span class="sr-only">, </span>{p.kind}</span>
                 <span class="col-proof">
                   <span class="sr-only">. {t.checked}: </span>

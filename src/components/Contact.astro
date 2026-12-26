@@ -18,7 +18,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
     <h2 id="contact-title" class="big">{t.contact.title}</h2>
     <div class="ways">
       <div>
-        <a class="contact-email" href={`mailto:${person.email}`}>{t.contact.email}</a>
+        <a class="contact-email" data-tick-stop="end" href={`mailto:${person.email}`}>{t.contact.email}</a>
         <ul class="contact-links">
           <li><a href={person.whatsapp} {...external}>WhatsApp</a></li>
           <li><a href={person.linkedin} {...external}>LinkedIn</a></li>

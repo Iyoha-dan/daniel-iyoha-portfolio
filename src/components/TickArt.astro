@@ -181,6 +181,46 @@
       transform: scaleY(0.1);
     }
   }
+  @keyframes tick-touch {
+    25% {
+      transform: scale(1.18, 0.78);
+    }
+    55% {
+      transform: translateY(-4px) scale(0.94, 1.08);
+    }
+  }
+  @keyframes tick-look {
+    30%,
+    55% {
+      translate: -1.6px 0;
+    }
+  }
+  @keyframes tick-wave {
+    20% {
+      transform: rotate(-14deg);
+    }
+    40% {
+      transform: rotate(12deg);
+    }
+    60% {
+      transform: rotate(-10deg);
+    }
+    80% {
+      transform: rotate(8deg);
+    }
+  }
+  @keyframes tick-stamp {
+    from {
+      transform: scale(2.2) rotate(-14deg);
+      opacity: 0;
+    }
+  }
+  @keyframes tick-say {
+    from {
+      translate: 0 6px;
+      opacity: 0;
+    }
+  }
   @keyframes tick-flinch {
     30% {
       transform: translateY(-6px) rotate(6deg);

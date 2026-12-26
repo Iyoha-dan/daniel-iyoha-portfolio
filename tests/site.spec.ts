@@ -123,7 +123,7 @@ test.describe('navigation', () => {
     }
   });
 
-  test('the next page appears behind the tick, and it lands at the bottom', async ({ page }) => {
+  test('the next page appears behind the tick, and it lands beside the title', async ({ page }) => {
     await page.goto('/work');
     await page.locator('[data-next-page]').click();
     await expect(page).toHaveURL(/\/playground$/);
@@ -131,7 +131,9 @@ test.describe('navigation', () => {
     await expect(page.locator('html')).toHaveAttribute('data-turned', '');
     await expect(page.locator('html')).not.toHaveAttribute('data-turning');
     await expect(page.locator('.turn')).toBeHidden();
-    await expect(page.locator('[data-tick]')).toBeVisible();
+    const [t, h] = [(await page.locator('[data-tick]').boundingBox())!, (await page.locator('h1').boundingBox())!];
+    expect(t.y).toBeGreaterThan(h.y);
+    expect(t.y).toBeLessThan(h.y + h.height);
     // Back again: nothing is left hidden.
     await page.goBack();
     await expect(page.locator('h1')).toHaveText('Work');
@@ -213,7 +215,7 @@ test.describe('about', () => {
 
 test.describe('sentence', () => {
   test('lights up as it scrolls into view', async ({ page }) => {
-    const words = page.locator('[data-say] p span');
+    const words = page.locator('[data-say] p > span');
     const dim = page.locator('[data-say] p .dim');
     await page.setViewportSize({ width: 1440, height: 700 });
     await expect(dim).toHaveCount(await words.count());
@@ -1413,9 +1415,13 @@ test.describe('3D desk', () => {
       expect(box.y + box.height).toBeLessThanOrEqual(780 + 1); // pinned to the bottom of the screen
       expect(box.height).toBeLessThanOrEqual(780 * 0.5);
       await expect(sheet.getByRole('link', { name: 'Read the case study →' })).toBeInViewport();
-      // The desk has scrolled up clear of the sheet.
-      const scene = (await page.locator('[data-scene]').boundingBox())!;
-      expect(scene.y + scene.height * 0.5).toBeLessThan(box.y);
+      // The desk scrolls up clear of the sheet. It glides there, so wait for it to arrive.
+      await expect
+        .poll(async () => {
+          const scene = (await page.locator('[data-scene]').boundingBox())!;
+          return scene.y + scene.height * 0.5;
+        })
+        .toBeLessThan(box.y);
     });
   });
 });
@@ -1438,7 +1444,8 @@ test.describe('tick', () => {
     await page.mouse.up();
   };
   const atHome = (page) => expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
-  const onFloor = (page) => expect(page.locator('body > [data-tick].is-floor')).toHaveCount(1);
+  // Back in the page, beside a heading.
+  const inPage = (page) => expect(page.locator('body > [data-tick].is-out:not(.is-away)')).toHaveCount(1);
 
   test('sits on the top edge of the test panel, hidden from screen readers', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1460,24 +1467,28 @@ test.describe('tick', () => {
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     await dragTo(page, await center(btn));
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
-    await onFloor(page);
+    await inPage(page);
   });
 
   test('dropped on any other heading, it measures its contrast', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/about');
-    await dragTo(page, { x: 400, y: (await center(page.locator('h1'))).y });
+    const heading = page.locator('#contact-title');
+    await heading.scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-tick-toast]')).toContainText('Say hello?');
+    const box = (await heading.boundingBox())!;
+    await dragTo(page, { x: box.x + 60, y: box.y + 30 });
     // The ratio for the heading's two colours, worked out here on its own.
-    const ratio = await page.locator('h1').evaluate((h) => {
+    const ratio = await heading.evaluate((h) => {
       const light = (c: string) => {
         const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => (Number(v) / 255 <= 0.04045 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
-      const [a, b] = [light(getComputedStyle(h).color), light(getComputedStyle(document.body).backgroundColor)];
+      const [a, b] = [light(getComputedStyle(h).color), light(getComputedStyle(h.closest('section')!).backgroundColor)];
       return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(1);
     });
-    await expect(page.locator('[data-tick-toast]')).toContainText(`About › contrast ${ratio}:1`);
-    await onFloor(page);
+    await expect(page.locator('[data-tick-toast]')).toContainText(`contrast ${ratio}:1, easy to read`);
+    await inPage(page);
   });
 
   test('dropped on the broken headline, it runs the tests and puts it back', async ({ page }) => {
@@ -1515,7 +1526,7 @@ test.describe('tick', () => {
       await btn.tap();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await expect(page.locator('[data-tick-card]')).toBeHidden();
-      await onFloor(page);
+      await inPage(page);
     });
 
     test('"Put it back" puts it down without checking anything', async ({ page }) => {
@@ -1529,40 +1540,130 @@ test.describe('tick', () => {
   });
 });
 
-test.describe('tick, walking', () => {
+test.describe('tick, checking the page', () => {
   const tick = (page) => page.locator('[data-tick]');
-  const left = async (page) => (await tick(page).boundingBox())!.x;
+  const toast = (page) => page.locator('[data-tick-toast]');
+  const stop = (page, kind: string) => page.locator(`[data-tick-stop="${kind}"]`).first();
+  // Brings a stop to the middle of the screen, far enough down that the page isn't "at the top".
+  const read = (page, kind: string) =>
+    stop(page, kind).evaluate((el) => {
+      const a = el.querySelector('.tick-anchor')!.getBoundingClientRect();
+      scrollTo({ top: Math.max(130, a.top + scrollY - innerHeight / 2), behavior: 'instant' });
+    });
+  const stamped = (page, kind: string) => expect(stop(page, kind).locator('.tick-anchor')).toHaveClass(/is-pass/);
 
-  test('hops off the panel, walks along the bottom as you scroll, and hops back', async ({ page }) => {
+  test('hops from the panel to each section you reach, checks it, stamps it, and hops back', async ({ page }) => {
+    test.slow(); // it really hops and waits: about 15 seconds
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
-    await page.evaluate(() => scrollTo(0, 400));
-    await expect(tick(page)).toHaveClass(/is-floor/);
-    await expect(tick(page)).not.toHaveClass(/is-dropping/);
-    const start = await left(page);
-    const box = (await tick(page).boundingBox())!;
-    expect(box.y + box.height).toBeGreaterThan(890);
-    await page.evaluate(() => scrollTo(0, 1e6));
-    await expect.poll(() => left(page)).toBeGreaterThan(1300);
-    expect(await left(page)).toBeGreaterThan(start);
-    // The green line reaches as far as it has walked.
-    const line = (await page.locator('[data-walk-line]').boundingBox())!;
-    expect(line.width).toBeGreaterThan(1300);
-    await page.evaluate(() => scrollTo(0, 0));
+    // The number is from the last run of these tests. If that run had a failure the tick says so, which is
+    // right on the site but would make this test fail forever after.
+    await stop(page, 'tests').evaluate((el) => (el.dataset.passed = el.dataset.of));
+    const found = { fits: 'no words run off the screen', pictures: '3 of 3 pictures loaded', contrast: /contrast \d+\.\d:1, easy to read/, tests: /(\d+) of \1 tests passed/ };
+    for (const [kind, words] of Object.entries(found)) {
+      await read(page, kind);
+      await stamped(page, kind);
+      await expect(toast(page)).toContainText(words);
+      // It stands by the words, and its label is beside it.
+      const [t, s, l] = [(await tick(page).boundingBox())!, (await stop(page, kind).boundingBox())!, (await toast(page).boundingBox())!];
+      expect(t.y + t.height).toBeGreaterThan(s.y - 12);
+      expect(t.y).toBeLessThan(s.y + s.height);
+      expect(l.x - (t.x + t.width)).toBeLessThan(16);
+    }
+    await read(page, 'end');
+    await expect(toast(page)).toContainText('4 checks, all passed. Say hello?');
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+    await expect(toast(page)).toBeHidden();
   });
 
-  test('with reduced motion it stays where it is, and there is no line', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.reload();
-    await page.evaluate(() => scrollTo(0, 1200));
-    await page.waitForTimeout(300);
-    await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+  test('stands still while you read, and the green line is gone', async ({ page }) => {
     await page.goto('/about');
-    await page.evaluate(() => scrollTo(0, 1200));
-    await page.waitForTimeout(300);
-    expect(await left(page)).toBeLessThan(30);
-    expect((await page.locator('[data-walk-line]').boundingBox())!.width).toBe(0);
+    await stamped(page, 'contrast');
+    await expect(toast(page)).toBeHidden({ timeout: 6000 });
+    const top = () => tick(page).evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const before = await top();
+    await page.evaluate(() => scrollTo({ top: 60, behavior: 'instant' }));
+    await page.waitForTimeout(500);
+    expect(Math.abs((await top()) - before)).toBeLessThan(1);
+    await expect(page.locator('[data-walk-line], .walk-line')).toHaveCount(0);
+  });
+
+  test('a check that fails says so', async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Break three things on purpose: words off the screen, a missing picture, pale text.
+    await page.route(/drewsvisualz-desktop/, (r) => r.abort());
+    await page.reload();
+    await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>('.say + section h3:not([data-tick-stop])')!;
+      p.style.cssText = 'position:relative;left:1200px';
+      document.querySelector<HTMLElement>('#desk-title')!.style.color = '#2b4a3c';
+    });
+    const failed = (kind: string) => expect(stop(page, kind).locator('.tick-anchor')).toHaveClass(/is-fail/);
+    await read(page, 'fits');
+    await failed('fits');
+    await expect(toast(page)).toContainText('✗words run off the screen: 1');
+    await read(page, 'pictures');
+    await failed('pictures');
+    await expect(toast(page)).toContainText('2 of 3 pictures loaded');
+    await read(page, 'contrast');
+    await failed('contrast');
+    await expect(toast(page)).toContainText('hard to read');
+    await stop(page, 'tests').evaluate((el) => Object.assign(el.dataset, { passed: '9', of: '10' }));
+    await read(page, 'tests');
+    await failed('tests');
+    await expect(toast(page)).toContainText('9 of 10 tests passed');
+    await read(page, 'end');
+    await expect(toast(page)).toContainText('4 checks, 4 failed.');
+  });
+
+  test('every page has checks, and they pass in both languages', async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ['/work', '/playground', '/about', '/de/work', '/de/playground', '/de/about']) {
+      await page.goto(path);
+      const kinds = await page.locator('[data-tick-stop]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tickStop!));
+      expect(kinds.length).toBeGreaterThanOrEqual(3);
+      for (const [i, kind] of kinds.slice(0, -1).entries()) {
+        if (i) await read(page, kind);
+        await stamped(page, kind);
+      }
+      await read(page, 'end');
+      await expect(toast(page)).toContainText(path.startsWith('/de') ? `${kinds.length - 1} Prüfungen bestanden` : `${kinds.length - 1} checks, all passed`);
+    }
+  });
+
+  test('the tick, its stamps and its label stay on small screens', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const width of [320, 360, 600]) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const path of ['/playground', '/de/about']) {
+        await page.goto(path);
+        await expect(toast(page)).toBeVisible();
+        for (const part of [tick(page), toast(page)]) {
+          const r = (await part.boundingBox())!;
+          expect(r.x).toBeGreaterThanOrEqual(0);
+          expect(r.x + r.width).toBeLessThanOrEqual(width);
+        }
+        expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
+    // Turning a big screen into a small one leaves nothing hanging out on the right.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/work');
+    await expect(toast(page)).toBeVisible();
+    await page.setViewportSize({ width: 600, height: 740 });
+    await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(600);
+  });
+
+  test('with reduced motion it is simply there: no hop, no moves', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/about');
+    await read(page, 'fits');
+    await stamped(page, 'fits');
+    expect(await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('[data-tick], [data-tick-toast], .tick-anchor')).length)).toBe(0);
   });
 });
 
