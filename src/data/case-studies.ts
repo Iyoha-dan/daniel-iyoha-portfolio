@@ -139,9 +139,9 @@ export const caseStudies: Record<string, CaseStudy> = {
       {
         heading: 'How I checked it',
         list: [
-          '20 Playwright tests run against the built site in Chrome: the danfo reaches each stop as you scroll, the words are HTML and not drawn into the 3D, the tracker example works, and the theme switch works halfway down the route.',
+          '21 Playwright tests run against the built site in Chrome: the danfo reaches each stop as you scroll, the words are HTML and not drawn into the 3D, the tracker example works, and the theme switch works halfway down the route.',
           'No WebGL, or a request for reduced motion: the page shows still pictures of each stop instead, and never downloads the 3D code. The theme switch is instant for reduced motion.',
-          'The loading screen stays until the whole 3D map is drawn. That was a trade: phone Lighthouse performance went from 99 to 71, because the heavy work now happens up front, but on a simulated slow phone the longest freeze on the first scroll went from 374 ms to 17 ms.',
+          'The loading screen stays until the whole 3D map is drawn. That was a trade: phone Lighthouse performance went from 99 to 71, because the heavy work now happens up front, but on a simulated slow phone the longest freeze on the first scroll went from 374 ms to 17 ms. Drawing only the buildings in view, with simpler ones far away, then brought the score back up to 81.',
           'Checked on desktop and phone in light and dark, including the middle of the route, where the camera is close to the street.',
         ],
       },

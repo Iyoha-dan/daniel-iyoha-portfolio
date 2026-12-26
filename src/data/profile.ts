@@ -272,7 +272,7 @@ export const projects: Project[] = [
   {
     slug: 'lagos-in-3d',
     accent: '#1e5f69',
-    stat: '20 automated tests',
+    stat: '21 automated tests',
     group: 'web',
     kind: 'Concept · 3D scroll story',
     title: 'Lagos in 3D',
@@ -286,14 +286,14 @@ export const projects: Project[] = [
       'Free (CC0) building and car models, packed down to 680 KB',
     ],
     checked: [
-      '20 Playwright tests, including the theme switch halfway down the route and a loading screen that never strands anyone',
+      '21 Playwright tests, including the theme switch halfway down the route and a loading screen that never strands anyone',
       'A still version for browsers without 3D and for visitors who ask for reduced motion',
       'The loading screen draws the route as the 3D really loads, and leaves once the whole map is ready, so the first scroll is smooth',
     ],
     scores: {
       date: 'Dec 2026',
       values: [
-        { label: 'Performance', value: 71 },
+        { label: 'Performance', value: 81 },
         { label: 'Accessibility', value: 100 },
         { label: 'Best practices', value: 100 },
         { label: 'SEO', value: 100 },
