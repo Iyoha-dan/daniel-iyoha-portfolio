@@ -268,12 +268,10 @@ export const ui = {
     home: {
       say: 'I *test* software at a Nigerian fintech and I *build* websites. Every site I ship gets tested the way an app does: by scripts, on real phones, and by someone trying to *break* it.',
       more: 'More about me',
-      projects: 'Projects',
+      projects: 'Selected projects',
       all: (n: number) => `All ${n} projects`,
       wimika: 'Built and tested',
-      moneyguard: 'Tested before launch',
-      // The seven flows in profile.ts, shortened to fit the card.
-      flows: ['Sign-up and OTP', 'KYC and bank linking', 'Paid checkout', 'Policy issuance', 'Device binding', 'Account deletion', 'Security and abuse'],
+      concept: 'Concept, built',
       numbers: 'By the numbers',
       quoteBy: (role: string, company: string) => `, ${role} at ${company}. I built her portfolio.`,
     },
@@ -391,11 +389,10 @@ export const ui = {
     home: {
       say: 'Ich *teste* Software bei einem nigerianischen Fintech und ich *baue* Websites. Jede davon wird geprüft wie eine App: von Skripten, auf echten Handys und von jemandem, der versucht, sie *kaputtzumachen.*',
       more: 'Mehr über mich',
-      projects: 'Projekte',
+      projects: 'Ausgewählte Projekte',
       all: (n: number) => `Alle ${n} Projekte`,
       wimika: 'Gebaut und getestet',
-      moneyguard: 'Vor dem Launch getestet',
-      flows: ['Registrierung und OTP', 'KYC und Bankkonto', 'Bezahlter Checkout', 'Policenausstellung', 'Gerätebindung', 'Kontolöschung', 'Sicherheit und Missbrauch'],
+      concept: 'Konzept, gebaut',
       numbers: 'In Zahlen',
       quoteBy: (role: string, company: string) => `, ${role} bei ${company}. Ihr Portfolio habe ich gebaut. Original auf Englisch.`,
     },

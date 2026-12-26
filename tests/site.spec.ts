@@ -63,6 +63,9 @@ test.describe('home', () => {
   });
 
   test('three projects stand for the rest, with their real results', async ({ page }) => {
+    const heading = page.getByRole('heading', { name: 'Selected projects' });
+    await heading.scrollIntoViewIfNeeded();
+    expect((await heading.boundingBox())!.height).toBeGreaterThan(20); // really shown, not only for screen readers
     const cards = page.locator('#projects .card');
     await expect(cards).toHaveCount(3);
     for (const card of await cards.all()) {
@@ -600,6 +603,16 @@ test.describe('work index', () => {
     await page.getByRole('radio', { name: 'A web developer' }).check();
     await expect(page.locator('[data-lens="developer"]')).toHaveAttribute('aria-pressed', 'true');
     expect((await order(page))[0]).toBe(picks[0]);
+  });
+
+  test('opens on everything, whatever was picked in the Hiring? menu before', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Hiring?' }).click();
+    await page.getByRole('radio', { name: 'A business website' }).check();
+    await page.goto('/work');
+    await expect(page.locator('[data-lens="all"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(await order(page)).toEqual(projects.map((p) => p.slug));
+    await expect(btn(page, projects[0].slug)).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('phones: the same rows, stacked, with nothing sideways', async ({ page }) => {
@@ -1559,7 +1572,7 @@ test.describe('tick, checking the page', () => {
     // The number is from the last run of these tests. If that run had a failure the tick says so, which is
     // right on the site but would make this test fail forever after.
     await stop(page, 'tests').evaluate((el) => (el.dataset.passed = el.dataset.of));
-    const found = { fits: 'no words run off the screen', pictures: '3 of 3 pictures loaded', contrast: /contrast \d+\.\d:1, easy to read/, tests: /(\d+) of \1 tests passed/ };
+    const found = { fits: 'no words run off the screen', pictures: '4 of 4 pictures loaded', contrast: /contrast \d+\.\d:1, easy to read/, tests: /(\d+) of \1 tests passed/ };
     for (const [kind, words] of Object.entries(found)) {
       await read(page, kind);
       await stamped(page, kind);
@@ -1606,7 +1619,7 @@ test.describe('tick, checking the page', () => {
     await expect(toast(page)).toContainText('✗words run off the screen: 1');
     await read(page, 'pictures');
     await failed('pictures');
-    await expect(toast(page)).toContainText('2 of 3 pictures loaded');
+    await expect(toast(page)).toContainText('3 of 4 pictures loaded');
     await read(page, 'contrast');
     await failed('contrast');
     await expect(toast(page)).toContainText('hard to read');

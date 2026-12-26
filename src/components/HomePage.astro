@@ -12,6 +12,7 @@ import Contact from '../components/Contact.astro';
 import Tick from '../components/Tick.astro';
 import wimikaDesktop from '../assets/work/wimika-desktop.jpg';
 import wimikaPhone from '../assets/work/wimika-mobile.jpg';
+import ojo from '../assets/ojo-first-rain.jpg'; // the live site as the rain starts, without its words
 import drews from '../assets/work/drewsvisualz-desktop.jpg';
 import { pathFor, profileFor, ui, type Lang } from '../i18n';
 
@@ -267,7 +268,7 @@ const personData = {
     </section>
 
     <section id="projects" class="wrap gap-top" aria-labelledby="projects-title">
-      <h2 id="projects-title" class="sr-only">{t.home.projects}</h2>
+      <h2 id="projects-title" class="big">{t.home.projects}</h2>
       <div class="cards">
         <a class="card card-wide" href="/work/wimika-website" data-reveal>
           <span class="shot shot-wimika">
@@ -278,13 +279,11 @@ const personData = {
           <span class="card-kind">{t.home.wimika}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('wimika-website')}</span>
         </a>
-        <a class="card" href="/work/moneyguard-launch" data-reveal>
-          <span class="shot shot-flows">
-            {t.home.flows.map((f) => <span><span class="flow-tick" aria-hidden="true">✓</span>{f}</span>)}
-          </span>
-          <h3>MoneyGuard app</h3>
-          <span class="card-kind">{t.home.moneyguard}</span>
-          <span class="card-proof"><span aria-hidden="true">✓ </span>{project('moneyguard-launch').stat}</span>
+        <a class="card" href="/work/ojo-perfume" data-reveal>
+          <span class="shot shot-ojo"><Image src={ojo} alt="" widths={[480, 800, 1200]} sizes="(min-width: 861px) 660px, 125vw" /></span>
+          <h3>Òjò</h3>
+          <span class="card-kind">{t.home.concept}</span>
+          <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('ojo-perfume')}</span>
         </a>
         <a class="card" href="/work/drewsvisualz" data-reveal>
           <span class="shot shot-drews"><Image src={drews} alt="" widths={[320, 640, 1080]} sizes="(min-width: 861px) 500px, 80vw" /></span>
@@ -673,6 +672,9 @@ const personData = {
   }
 
   /* Three projects */
+  #projects-title {
+    margin-bottom: clamp(28px, 3.4vw, 48px);
+  }
   .cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -737,21 +739,13 @@ const personData = {
     border: clamp(3px, 0.6vw, 7px) solid #151513;
     border-radius: clamp(10px, 1.9vw, 22px);
   }
-  .shot-flows {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: clamp(24px, 3.4vw, 44px) clamp(22px, 3.6vw, 48px);
-    background: #13281e;
-    color: #e9e8e1;
-    font-size: clamp(1.1rem, 0.85rem + 1vw, 1.55rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
+  .shot-ojo {
+    background: #5b6f78;
   }
-  .flow-tick {
-    margin-right: 0.7em;
-    color: #6fd39c;
+  .shot-ojo :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .shot-drews {
     display: grid;
@@ -775,6 +769,9 @@ const personData = {
     }
     .card:hover .shot-wimika :global(.wimika-m) {
       transform: translateY(-4%);
+    }
+    .card:hover .shot-ojo :global(img) {
+      transform: scale(1.04);
     }
     .card:hover .shot-drews :global(img) {
       transform: translateY(-1.2%);

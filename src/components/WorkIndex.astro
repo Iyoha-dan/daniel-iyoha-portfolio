@@ -324,7 +324,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
       applyLimit();
       button(list.children[limit] as HTMLElement)?.focus();
     });
-    const setLens = (id: string, announce: boolean) => {
+    const setLens = (id: string) => {
       const order = orders[id];
       if (!order) return;
       for (const slug of order) {
@@ -334,17 +334,15 @@ const LIMIT = projects.length === 9 ? 9 : 8;
       lensBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lens === id)));
       applyLimit();
       open(list.firstElementChild as HTMLElement);
-      if (announce) status.textContent = JSON.parse(root.dataset.showing!)[id] ?? '';
+      status.textContent = JSON.parse(root.dataset.showing!)[id] ?? '';
     };
-    lensBtns.forEach((b) => b.addEventListener('click', () => setLens(b.dataset.lens!, true)));
+    lensBtns.forEach((b) => b.addEventListener('click', () => setLens(b.dataset.lens!)));
     // The header's Hiring? menu picks the same routes: a pick there reorders the work too.
     document.querySelectorAll<HTMLInputElement>('input[name="hire-route"]').forEach((r) =>
-      r.addEventListener('change', () => r.checked && setLens(r.value, true)),
+      r.addEventListener('change', () => r.checked && setLens(r.value)),
     );
-    try {
-      const saved = localStorage.getItem('hire-route');
-      if (saved && orders[saved]) setLens(saved, false);
-    } catch {}
+    // Only while you're on this page. The menu remembers its pick, but the list always opens on everything:
+    // a pick made days ago would otherwise put, say, the business sites first on every visit.
     applyLimit();
   }
 </script>
