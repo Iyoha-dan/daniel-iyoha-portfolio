@@ -1,0 +1,116 @@
+---
+// Moving between the main pages: the tick runs across the screen and the next page appears behind
+// it. These are ordinary pages and links; the browser animates the change (cross-document view
+// transitions). Browsers without them, and visitors who prefer reduced motion, just get the page.
+// - data-turning (on <html>, while it runs): the runner below exists, and the page's own tick waits.
+// - data-turned (from then on): the header logo doesn't replay its cursor.
+// The part that must be there before the page is first drawn is in PageTurnHead.astro.
+// Also here: the green line along the bottom edge that shows how far down the page you are; the
+// tick walks on it (src/scripts/tick.ts).
+import TickArt from './TickArt.astro';
+---
+
+<div class="turn" aria-hidden="true">
+  <div class="turn-tick"><TickArt /></div>
+</div>
+<div class="walk-line" data-walk-line aria-hidden="true"></div>
+
+<style is:global>
+  .turn {
+    display: none;
+  }
+  .walk-line {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    height: 4px;
+    background: var(--pass);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    pointer-events: none;
+  }
+
+  /* While the page turns. The header is its own layer, so it stays still. */
+  :root[data-turning] {
+    --turn: 750ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+  :root[data-turning] .top {
+    view-transition-name: top;
+    background: var(--paper);
+  }
+  :root[data-turning] .turn {
+    position: fixed;
+    top: 64px;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: block;
+    width: 48px;
+    view-transition-name: turn;
+  }
+  :root[data-turning] .turn::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 20px;
+    width: 4px;
+    background: var(--pass);
+  }
+  :root[data-leaving] .tick-buddy,
+  :root[data-leaving] .walk-line,
+  :root[data-turning] .tick-buddy,
+  :root[data-turning] .walk-line,
+  /* and the phone menu covers the page */
+  :root.menu-open .tick-buddy,
+  :root.menu-open .walk-line {
+    visibility: hidden;
+  }
+  .turn-tick {
+    position: absolute;
+    left: 0;
+    bottom: 2px;
+    width: 48px;
+  }
+  .turn-tick .tick-body {
+    animation: tick-bob 160ms ease-in-out infinite alternate;
+  }
+  .turn-tick .tick-leg-a {
+    animation: tick-leg-a 160ms ease-in-out infinite alternate;
+  }
+  .turn-tick .tick-leg-b {
+    animation: tick-leg-b 160ms ease-in-out infinite alternate;
+  }
+  :root[data-turning]::view-transition-new(root) {
+    animation: turn-page var(--turn);
+  }
+  :root[data-turning]::view-transition-group(turn) {
+    animation: turn-run var(--turn);
+  }
+  :root[data-turning]::view-transition-group(top) {
+    animation: none;
+  }
+  :root[data-turning]::view-transition-new(turn),
+  :root[data-turning]::view-transition-new(top) {
+    animation: none;
+  }
+  @keyframes turn-page {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes turn-run {
+    from {
+      transform: translate(-22px, 64px);
+    }
+    to {
+      transform: translate(calc(100vw - 22px), 64px);
+    }
+  }
+  @media print {
+    .walk-line {
+      display: none;
+    }
+  }
+</style>

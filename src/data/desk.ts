@@ -34,6 +34,8 @@ export const deskItems: DeskItem[] = [
   project('phone', 'Phone', 'MoneyGuard', 'moneyguard-launch'),
   project('shirt', 'Folded T-shirt', 'Ellanielos', 'ellanielos'),
   project('camera', 'Camera', 'DREWSVISUALZ', 'drewsvisualz'),
+  project('bottle', 'Perfume bottle', 'Òjò', 'ojo-perfume'),
+  project('panel', 'Solar panel', 'Tàn', 'tan-solar'),
   project('danfo', 'Toy danfo', 'Lagos in 3D', 'lagos-in-3d'),
   project('chart', 'Printed chart', 'Chidinma Onyeri', 'chidinma'),
   project('jar', 'Bug jar', 'Linkhut QA', 'linkhut'),
@@ -53,7 +55,7 @@ export const deskItems: DeskItem[] = [
     title: 'Bug blaster',
     kind: 'A tiny arcade game',
     summary: 'A retro shooter I made for this site, with my own pixel sprites. Bugs fall in sprints; any that get past you ship to production and cost a life.',
-    links: [{ href: '/#bug-hunt', label: 'Play it on the homepage →', primary: true }],
+    links: [{ href: '/playground#bug-blaster', label: 'Play it →', primary: true }],
   },
   {
     id: 'mug',

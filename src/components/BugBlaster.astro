@@ -1,6 +1,5 @@
 ---
-// The arcade "mini player" in the Bug hunt section: a small screen where the ship plays itself,
-// and a Play button that opens the full game in a dialog. Game code: src/scripts/bug-blaster.ts.
+// Bug blaster on the Playground: a screen where the ship plays itself, and a Play button that opens the full game in a dialog. Game code: src/scripts/bug-blaster.ts.
 // The game screen stays English on every page (its pixel font has no umlauts); the frame around it
 // speaks the page's language.
 import type { Lang } from '../i18n';
@@ -34,23 +33,22 @@ const t = {
 }[lang];
 ---
 
-<div class="mini" data-blaster data-best-label={t.best} data-sound-on={t.soundOn} data-sound-off={t.soundOff} data-over={t.over}>
+<section id="bug-blaster" class="mini wrap gap-top" aria-labelledby="blaster-title" data-blaster data-best-label={t.best} data-sound-on={t.soundOn} data-sound-off={t.soundOff} data-over={t.over}>
   <div class="mini-screen" aria-hidden="true">
     <canvas data-mini-canvas></canvas>
   </div>
   <div class="mini-info">
-    <p class="mini-kicker">Arcade</p>
-    <h3 class="mini-title">Bug blaster</h3>
-    <p class="mini-text">{t.text}</p>
+    <h2 id="blaster-title" class="big">Bug blaster</h2>
+    <p class="lede-lg">{t.text}</p>
     <div class="mini-actions">
-      <button type="button" class="mini-play" data-blaster-open>
+      <button type="button" class="btn btn-solid btn-lg" data-blaster-open>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>
         {t.play}
       </button>
       <span class="mini-best" data-blaster-best hidden></span>
     </div>
   </div>
-</div>
+</section>
 
 <dialog class="arcade" aria-labelledby="arcade-title" data-blaster-dialog data-state="ready" data-score="0" data-lives="3" data-sprint="1">
   <div class="arcade-bar">
@@ -244,84 +242,56 @@ const t = {
   /* The mini player */
   .mini {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px clamp(32px, 7vw, 96px);
     align-items: center;
-    margin-top: 28px;
-    padding: 12px;
-    border-radius: 16px;
-    background: var(--term);
-    color: var(--term-text);
   }
   .mini-screen {
+    order: 2;
+    justify-self: center;
+    width: min(380px, 100%);
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 20px;
     background: #0b0b0a;
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 0 0 1px var(--edge);
   }
-  /* Smooth downscale: at less than 1× pixelated scaling drops whole pixels from the sprites. */
   .mini-screen canvas {
     display: block;
-    width: 120px;
-    height: 160px;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
   }
-  .mini-kicker {
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--term-pass);
+  .mini-info {
+    display: grid;
+    justify-items: start;
+    gap: 22px;
   }
-  .mini-title {
-    margin-top: 2px;
-    font-size: 1.25rem;
-    font-weight: 720;
-    letter-spacing: -0.015em;
-  }
-  .mini-text {
-    margin-top: 4px;
-    font-size: 0.9rem;
-    line-height: 1.45;
-    color: var(--term-dim);
+  .mini-info .lede-lg {
+    max-width: 26em;
   }
   .mini-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 14px;
-    margin-top: 12px;
-  }
-  .mini-play {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 20px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--term-pass);
-    color: #0b0b0a;
-    font: inherit;
-    font-family: var(--mono);
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: transform 160ms var(--ease-out);
-  }
-  .mini-play:active {
-    transform: scale(0.97);
-  }
-  .mini-play:focus-visible {
-    outline: 2px solid var(--term-text);
-    outline-offset: 3px;
+    gap: 8px 18px;
   }
   .mini-best {
     font-family: var(--mono);
     font-size: 0.8rem;
-    color: var(--term-dim);
+    color: var(--ink-3);
   }
   .mini-best[hidden] {
     display: none;
+  }
+
+  @media (max-width: 860px) {
+    .mini {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mini-screen {
+      order: 0;
+      width: min(300px, 100%);
+    }
   }
 
   /* The game window */

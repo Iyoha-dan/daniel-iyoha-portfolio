@@ -1,0 +1,77 @@
+---
+// /playground and /de/playground: the 3D desk, the two games and the tick.
+import MainPage from './MainPage.astro';
+import DeskBand from './DeskBand.astro';
+import BugHunt from './BugHunt.astro';
+import BugBlaster from './BugBlaster.astro';
+import TickArt from './TickArt.astro';
+import { ui, type Lang } from '../i18n';
+
+const { lang = 'en' } = Astro.props as { lang?: Lang };
+const t = ui[lang];
+---
+
+<MainPage page="play" lang={lang} description={`${t.play.lede} ${t.desk.title.join(' ')}, Bug hunt, Bug blaster.`}>
+  <div class="wrap page-top top-text">
+    <h1 class="page-title">{t.nav.play}</h1>
+    <p class="lede-lg">{t.play.lede}</p>
+  </div>
+
+  <div class="desk-close"><DeskBand lang={lang} /></div>
+
+  <BugHunt lang={lang} />
+  <BugBlaster lang={lang} />
+
+  <section class="wrap gap-top" aria-labelledby="tick-title">
+    <div class="about-tick">
+      <div class="portrait" aria-hidden="true"><TickArt /></div>
+      <div>
+        <h2 id="tick-title" class="big">{t.play.tick}</h2>
+        <p class="lede-lg for-mouse">{t.play.tickMouse}</p>
+        <p class="lede-lg for-touch">{t.play.tickTouch}</p>
+      </div>
+    </div>
+  </section>
+</MainPage>
+
+<style>
+  .top-text .lede-lg {
+    margin-top: clamp(24px, 2.6vw, 36px);
+  }
+  .desk-close :global(.band) {
+    margin-top: clamp(48px, 5vw, 72px);
+  }
+  .about-tick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(28px, 5vw, 64px);
+    padding-top: clamp(48px, 5vw, 72px);
+    border-top: 1px solid var(--line-strong);
+  }
+  .portrait {
+    width: clamp(104px, 12vw, 168px);
+  }
+  .portrait :global(.tick-halo) {
+    display: none;
+  }
+  .about-tick .lede-lg {
+    margin-top: 16px;
+  }
+  .for-touch {
+    display: none;
+  }
+  @media (hover: none), (pointer: coarse) {
+    .for-mouse {
+      display: none;
+    }
+    .for-touch {
+      display: block;
+    }
+  }
+  @media (max-width: 720px) {
+    .about-tick {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

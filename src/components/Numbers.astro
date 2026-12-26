@@ -1,0 +1,117 @@
+---
+// Four numbers on the homepage. Each comes from the site's own data, so they stay true as it
+// changes: the test count from the last `npm test` run, Linkhut's results and the web projects.
+// The one fixed figure is wimika.ng's 74 contrast failures (its case study, "How I checked it").
+// They rest on their real values and count up once when they scroll into view.
+import { profileFor, ui, type Lang } from '../i18n';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+const { projects } = profileFor(lang);
+
+type Run = { stats: { expected: number; unexpected: number; flaky?: number } };
+const runs = import.meta.glob<{ default: Run }>('../data/test-run.json', { eager: true });
+const run = Object.values(runs)[0]?.default;
+const tests = run ? run.stats.expected + run.stats.unexpected + (run.stats.flaky ?? 0) : 0;
+const linkhut = projects.find((p) => p.results);
+const { passed = 0, failed = 0 } = linkhut?.results ?? {};
+const sites = projects.filter((p) => p.group === 'web').length + 1;
+
+const items = (
+  {
+    en: [
+      [tests, 'automated tests', 'This site, run before every deploy'],
+      [passed + failed, 'test cases run', `${linkhut?.title}: ${passed} passed, ${failed} failed`],
+      [sites, 'websites shipped', 'From wimika.ng to this one'],
+      [74, 'contrast failures caught', 'wimika.ng, now blocked on every build'],
+    ],
+    de: [
+      [tests, 'automatisierte Tests', 'Diese Website, vor jedem Deploy'],
+      [passed + failed, 'Testfälle ausgeführt', `${linkhut?.title}: ${passed} bestanden, ${failed} fehlgeschlagen`],
+      [sites, 'Websites umgesetzt', 'Von wimika.ng bis zu dieser hier'],
+      [74, 'Kontrastfehler gefunden', 'wimika.ng, jetzt bei jedem Build blockiert'],
+    ],
+  } as Record<Lang, [number, string, string][]>
+)[lang].filter(([n]) => n > 0);
+---
+
+<section id="stats" class="wrap gap-top" aria-labelledby="stats-title" data-stats>
+  <h2 id="stats-title" class="sr-only">{ui[lang].home.numbers}</h2>
+  <ul>
+    {
+      items.map(([n, what, from]) => (
+        <li>
+          <span class="n" data-count={n}>{n}</span>
+          <span class="what">{what}</span>
+          <span class="from">{from}</span>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-stats]');
+  if (box && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    new IntersectionObserver(
+      (entries, observer) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        const els = [...box.querySelectorAll<HTMLElement>('[data-count]')];
+        const start = performance.now();
+        const step = (now: number) => {
+          let busy = false;
+          els.forEach((el, i) => {
+            const t = Math.min(Math.max((now - start - i * 80) / 900, 0), 1);
+            el.textContent = String(Math.round(Number(el.dataset.count) * (1 - Math.pow(1 - t, 3))));
+            if (t < 1) busy = true;
+          });
+          if (busy) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      },
+      { threshold: 0.35 },
+    ).observe(box);
+  }
+</script>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 44px clamp(20px, 3vw, 40px);
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+  .n {
+    font-size: clamp(4.25rem, 2.6rem + 5.6vw, 7.5rem);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.055em;
+    font-variant-numeric: tabular-nums;
+    color: var(--pass);
+  }
+  .what {
+    margin-top: 8px;
+    font-size: clamp(1.06rem, 1rem + 0.25vw, 1.25rem);
+    font-weight: 650;
+    line-height: 1.25;
+  }
+  .from {
+    font-size: 0.94rem;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  @media (max-width: 860px) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

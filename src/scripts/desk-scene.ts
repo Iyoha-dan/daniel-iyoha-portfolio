@@ -52,6 +52,10 @@ type Options = {
   names: Record<string, string>;
   reduceMotion: boolean;
   dark: boolean;
+  // false: the desk is simply there, without the objects dropping in.
+  arrival?: boolean;
+  // The first frame has been drawn.
+  onReady?(): void;
   // null: a click on empty space or the bare desk.
   onPick(id: string | null): void;
 };
@@ -173,6 +177,33 @@ function build(id: string): Built {
       [cx, cy, top] = [161, 24, 20];
       break;
     }
+    case 'bottle': {
+      // The Òjò perfume: a round glass bottle with a clay ball for a cap.
+      cyl(g, 168, 62, 0, 6.5, 1.2, { color: '#cfe0e2', opacity: 0.6, rough: 0.15 }, 14);
+      cyl(g, 168, 62, 1.2, 5.6, 6, { color: '#c98a4b', opacity: 0.75, rough: 0.2 }, 14);
+      cyl(g, 168, 62, 1.2, 7, 9.4, { color: '#dcebec', opacity: 0.34, rough: 0.1 }, 14).castShadow = false;
+      cyl(g, 168, 62, 10.6, 2.4, 1.8, { color: '#7a3b22' }, 10);
+      const cap = new Mesh(new IcosahedronGeometry(0.42, 1), material({ color: '#a4512f' }));
+      cap.position.set((168 - 100) * S, 15.6 * S, (62 - 55) * S);
+      g.add(shadowy(cap));
+      [cx, cy, top] = [168, 62, 23];
+      break;
+    }
+    case 'panel': {
+      // The Tàn solar panel on its stand, tilted to the light, with the small sun of its logo.
+      box(g, 52, 46, 0, 22, 3, 1.4, { color: FOREST });
+      box(g, 61.5, 46.5, 1.4, 3, 2, 7, { color: FOREST });
+      const face = new Group();
+      box(face, 88, 48, -0.6, 24, 14, 1.2, { color: '#d9dde2' });
+      box(face, 89, 49, 0.62, 22, 12, 0.2, { color: '#16243c', rough: 0.35 });
+      for (const x of [94.3, 99.8, 105.3]) decal(face, 0.86, x, x + 0.4, 49, 61, { color: '#7f93b5' });
+      decal(face, 0.86, 89, 111, 54.8, 55.2, { color: '#7f93b5' });
+      face.position.set((63 - 100) * S, 9 * S, (48 - 55) * S);
+      face.rotation.x = 0.62;
+      g.add(face);
+      [cx, cy, top] = [63, 48, 17];
+      break;
+    }
     case 'danfo': {
       // A toy danfo from Lagos in 3D, parcel on the roof rack. Picked, its engine idles.
       const shell = new Group();
@@ -261,7 +292,7 @@ function build(id: string): Built {
   return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle };
 }
 
-export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
+export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'bottle', 'panel', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
 
 export function createDesk(o: Options): DeskScene {
   const { container, tag } = o;
@@ -309,7 +340,7 @@ export function createDesk(o: Options): DeskScene {
   const items = new Map<string, Built & { lift: number; liftTo: number; drop: number }>();
   for (const id of DESK_IDS) {
     const b = build(id);
-    items.set(id, { ...b, lift: 0, liftTo: 0, drop: o.reduceMotion ? 0 : 1 });
+    items.set(id, { ...b, lift: 0, liftTo: 0, drop: o.reduceMotion || o.arrival === false ? 0 : 1 });
     scene.add(b.group);
   }
 
@@ -333,7 +364,7 @@ export function createDesk(o: Options): DeskScene {
 
   // Arrival: each object drops onto the desk with a little bounce, one after another.
   function arrive() {
-    if (o.reduceMotion) return;
+    if (o.reduceMotion || o.arrival === false) return;
     DESK_IDS.forEach((id, i) => {
       const it = items.get(id)!;
       it.group.visible = false;
@@ -352,9 +383,10 @@ export function createDesk(o: Options): DeskScene {
         });
       }, 150 + i * 90);
     });
-    // The camera arrives from higher up and further away.
+    // The camera arrives from higher up and further away, and ends on the object a link asked for.
     cam.pos.copy(restTarget).add(new Vector3(0.2, 1, 0.35).normalize().multiplyScalar(restDistance * 1.25));
-    glideTo(restPos(), restTarget, 1.6);
+    const end = focused ? focusView(focused) : { pos: restPos(), target: restTarget };
+    glideTo(end.pos, end.target, 1.6);
   }
 
   // ---------- camera ----------
@@ -534,6 +566,7 @@ export function createDesk(o: Options): DeskScene {
   // Frames are drawn only while something changes (a glide, a drop, a lift, the camera drift,
   // the light), so an idle desk costs nothing.
   let running = true;
+  let drawn = false;
   let visible = true;
   let raf = 0;
   const start = performance.now();
@@ -583,6 +616,10 @@ export function createDesk(o: Options): DeskScene {
     if (shadowsDirty) renderer.shadowMap.needsUpdate = true;
     shadowsDirty = false;
     renderer.render(scene, camera);
+    if (!drawn) {
+      drawn = true;
+      o.onReady?.();
+    }
   }
 
   // Compile the shaders first (off the main thread where the browser allows), then start: this

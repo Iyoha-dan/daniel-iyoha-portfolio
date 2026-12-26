@@ -1,0 +1,189 @@
+---
+// The tick, drawn: the logo's check mark with eyes and legs. Used by the live one (Tick.astro), the
+// runner between pages (PageTurn.astro) and its portrait on the Playground. Its moves are in the
+// global keyframes below, so all three share them.
+---
+
+<svg class="tick-body" viewBox="0 0 48 46" aria-hidden="true" focusable="false">
+  <path class="tick-halo" d="M14 35 L11 41 M20 35 L23 41 M5 21 L17 32 L43 5"></path>
+  <circle class="tick-puff tick-puff-l" cx="10" cy="41" r="2.6"></circle>
+  <circle class="tick-puff tick-puff-r" cx="24" cy="41" r="2.6"></circle>
+  <path class="tick-leg tick-leg-a" d="M14 35 L11 41"></path>
+  <path class="tick-leg tick-leg-b" d="M20 35 L23 41"></path>
+  <path class="tick-check" d="M5 21 L17 32 L43 5"></path>
+  <g class="tick-eyes">
+    <circle class="tick-white" cx="28.5" cy="20" r="3.7"></circle>
+    <circle class="tick-white" cx="35.6" cy="12.6" r="3.7"></circle>
+    <g class="tick-pupils" data-tick-pupils>
+      <circle cx="28.5" cy="20.6" r="1.9"></circle>
+      <circle cx="35.6" cy="13.2" r="1.9"></circle>
+    </g>
+  </g>
+</svg>
+
+<style is:global>
+  .tick-body {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    transform-origin: 50% 90%;
+    transition: transform 160ms ease;
+  }
+  .tick-halo {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 14;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tick-check {
+    fill: none;
+    stroke: var(--pass);
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tick-leg {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+    transition: d 160ms ease;
+  }
+  .tick-puff {
+    fill: var(--ink-3);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .tick-white {
+    fill: #fbfaf7;
+  }
+  .tick-pupils {
+    fill: #151513;
+    transition: transform 120ms linear;
+  }
+  .tick-eyes {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tick-eyes {
+      animation: tick-blink 5.5s infinite;
+    }
+  }
+  @keyframes tick-leg-a {
+    from {
+      d: path('M14 35 L10 41');
+    }
+    to {
+      d: path('M14 35 L16 41');
+    }
+  }
+  @keyframes tick-leg-b {
+    from {
+      d: path('M20 35 L24 41');
+    }
+    to {
+      d: path('M20 35 L18 41');
+    }
+  }
+  @keyframes tick-bob {
+    to {
+      transform: translateY(-3px) rotate(-2deg);
+    }
+  }
+  @keyframes tick-land {
+    0% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    22% {
+      transform: translateY(-18px) scale(0.95, 1.07);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    40% {
+      transform: translateY(0) scale(1.2, 0.76);
+      animation-timing-function: ease-out;
+    }
+    56% {
+      transform: translateY(-4px) scale(0.93, 1.09);
+      animation-timing-function: ease-in-out;
+    }
+    68% {
+      transform: translateY(0) scale(1.04, 0.97);
+      animation-timing-function: ease-in-out;
+    }
+    80% {
+      transform: rotate(-7deg);
+      animation-timing-function: ease-in-out;
+    }
+    90% {
+      transform: rotate(5deg);
+      animation-timing-function: ease-in-out;
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes tick-land-blink {
+    0%,
+    38%,
+    54%,
+    100% {
+      transform: scaleY(1);
+    }
+    44% {
+      transform: scaleY(0.15);
+    }
+  }
+  @keyframes tick-puff-l {
+    0%,
+    38% {
+      opacity: 0;
+      transform: none;
+    }
+    44% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-10px, -3px) scale(1.7);
+    }
+  }
+  @keyframes tick-puff-r {
+    0%,
+    38% {
+      opacity: 0;
+      transform: none;
+    }
+    44% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(10px, -3px) scale(1.7);
+    }
+  }
+  @keyframes tick-hop {
+    40% {
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes tick-blink {
+    0%,
+    95%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes tick-flinch {
+    30% {
+      transform: translateY(-6px) rotate(6deg);
+    }
+  }
+</style>

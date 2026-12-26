@@ -1,0 +1,15 @@
+---
+// /work and /de/work: every project, in one list.
+import MainPage from './MainPage.astro';
+import WorkIndex from './WorkIndex.astro';
+import { profileFor, ui, type Lang } from '../i18n';
+
+const { lang = 'en' } = Astro.props as { lang?: Lang };
+const { projects } = profileFor(lang);
+const built = projects.filter((p) => p.group === 'web').length;
+const lede = ui[lang].work.lede(projects.length, built, projects.length - built);
+---
+
+<MainPage page="work" lang={lang} description={lede}>
+  <WorkIndex projects={projects} lede={lede} lang={lang} />
+</MainPage>

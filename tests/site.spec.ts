@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { hireRoutes, projects, testimonials } from '../src/data/profile';
+import { education, experience, hireRoutes, projects, skills, testimonials } from '../src/data/profile';
 import { caseStudies } from '../src/data/case-studies';
 import { deskItems } from '../src/data/desk';
+import { bugs as allBugs } from '../src/data/bug-hunt';
 
 test.beforeEach(async ({ page }, testInfo) => {
   // Tests never write to the real feedback database.
@@ -23,7 +24,8 @@ test.describe('home', () => {
     await expect(page).toHaveTitle(/Daniel Iyoha/);
   });
 
-  test('lists every project once, with what was built and what was checked', async ({ page }) => {
+  test('the Work page lists every project once, with what was checked', async ({ page }) => {
+    await page.goto('/work');
     const rows = page.locator('[data-work-list] [data-row]');
     await expect(rows).toHaveCount(projects.length);
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,40 +46,188 @@ test.describe('home', () => {
     }
   });
 
-  test('old links to the Websites and QA sections land on the work', async ({ page }) => {
-    for (const old of ['websites', 'qa']) {
-      await page.goto(`/#${old}`);
-      await expect(page.locator('#work h2')).toBeInViewport();
+  test('links to sections that moved land on their new pages', async ({ page }) => {
+    for (const [from, to] of [
+      ['/#work', '/work'],
+      ['/#websites', '/work'],
+      ['/#qa', '/work'],
+      ['/#experience', '/about#experience'],
+      ['/#skills', '/about#skills'],
+      ['/#bug-hunt', '/playground#bug-hunt'],
+      ['/de#skills', '/de/about#skills'],
+    ]) {
+      await page.goto('/cv'); // so that only the #part changing still loads the page
+      await page.goto(from);
+      await expect(page, from).toHaveURL((url) => url.pathname + url.hash === to);
     }
+  });
+
+  test('three projects stand for the rest, with their real results', async ({ page }) => {
+    const cards = page.locator('#projects .card');
+    await expect(cards).toHaveCount(3);
+    for (const card of await cards.all()) {
+      const href = await card.getAttribute('href');
+      const p = projects.find((q) => `/work/${q.slug}` === href)!;
+      await expect(card.locator('.card-proof')).toContainText(p.scores ? `Speed ${p.scores.values[0].value} · Accessibility ${p.scores.values[1].value}` : p.stat!);
+    }
+    await expect(page.getByRole('link', { name: `All ${projects.length} projects` })).toHaveAttribute('href', '/work');
   });
 });
 
 test.describe('testimonials', () => {
-  test('show only real quotes, each with a named author', async ({ page }) => {
-    const quotes = page.locator('#testimonials figure.quote');
-    // Hidden entirely until the data file has a quote.
-    await expect(page.locator('#testimonials')).toHaveCount(testimonials.length ? 1 : 0);
-    await expect(quotes).toHaveCount(testimonials.length);
-    for (const t of testimonials) {
-      // The longest quote is shown first, so find each one by its author.
-      const quote = quotes.filter({ has: page.locator('.name', { hasText: t.name }) });
-      await expect(quote.locator('blockquote')).toHaveText(t.quote);
-      // A highlight only emphasises the quote's own words, never adds any.
-      if (t.highlight) await expect(quote.locator('mark')).toHaveText(t.highlight);
-      await expect(quote.locator('.name')).toHaveText(t.name);
-      await expect(quote.locator('.role')).toContainText(t.role);
-    }
+  test('the homepage quotes a client’s own words, and their project page has the whole quote', async ({ page }) => {
+    const t = testimonials.find((q) => q.highlight)!;
+    // The line on the homepage is part of the full quote, never reworded.
+    expect(t.quote).toContain(t.highlight!);
+    const quote = page.locator('#testimonials figure');
+    await expect(quote).toHaveCount(1);
+    await expect(quote.locator('blockquote')).toContainText(t.highlight!);
+    await expect(quote).toContainText(`${t.name}, ${t.role} at ${t.company}`);
+    await expect(quote.getByRole('link', { name: t.name })).toHaveAttribute('href', `/work/${t.project}`);
+    await page.goto(`/work/${t.project}`);
+    await expect(page.locator('figure.quote blockquote')).toHaveText(t.quote);
   });
 });
 
 test.describe('navigation', () => {
-  for (const name of ['Work', 'Experience', 'Skills', 'Contact']) {
-    test(`${name} link scrolls to its section`, async ({ page }) => {
-      await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`#${name.toLowerCase()}$`));
-      await expect(page.locator(`#${name.toLowerCase()} h2`)).toBeInViewport();
+  const pages = [
+    ['Home', '/', 'Work'],
+    ['Work', '/work', 'Playground'],
+    ['Playground', '/playground', 'About'],
+    ['About', '/about', 'Home'],
+  ] as const;
+
+  test('the header leads to every page and marks the one you are on', async ({ page }) => {
+    const nav = page.getByRole('navigation', { name: 'Pages' });
+    for (const [name, path] of pages.slice(1)) {
+      await nav.getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator('h1')).toHaveText(name);
+      await expect(page).toHaveTitle(`${name} · Daniel Iyoha`);
+      await expect(nav.locator('[aria-current]')).toHaveText([name]);
+    }
+    // Case studies belong to Work, the desk to the Playground.
+    await page.goto(`/work/${projects[0].slug}`);
+    await expect(nav.locator('[aria-current]')).toHaveText(['Work']);
+    await page.goto('/desk');
+    await expect(nav.locator('[aria-current]')).toHaveText(['Playground']);
+  });
+
+  test('every page ends with a way to get in touch and the next page', async ({ page }) => {
+    for (const [, path, next] of pages) {
+      await page.goto(path);
+      const end = page.locator('#contact');
+      await expect(end.getByRole('link', { name: 'Email me' })).toHaveAttribute('href', /^mailto:/);
+      await expect(end.locator('[data-next-page]')).toContainText(next);
+      await expect(end.locator('[data-next-page]')).toHaveAttribute('href', pages.find(([n]) => n === next)![1]);
+    }
+  });
+
+  test('the next page appears behind the tick, and it lands at the bottom', async ({ page }) => {
+    await page.goto('/work');
+    await page.locator('[data-next-page]').click();
+    await expect(page).toHaveURL(/\/playground$/);
+    // data-turned: the browser ran the page turn. data-turning goes when it's over.
+    await expect(page.locator('html')).toHaveAttribute('data-turned', '');
+    await expect(page.locator('html')).not.toHaveAttribute('data-turning');
+    await expect(page.locator('.turn')).toBeHidden();
+    await expect(page.locator('[data-tick]')).toBeVisible();
+    // Back again: nothing is left hidden.
+    await page.goBack();
+    await expect(page.locator('h1')).toHaveText('Work');
+    await expect(page.locator('html')).not.toHaveAttribute('data-turning');
+    await expect(page.locator('[data-tick]')).toBeVisible();
+  });
+
+  test('leaving for a page without the page turn is a plain page load, with no errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    for (const path of ['/desk', '/work/linkhut', '/websites']) {
+      await page.goto('/playground');
+      await page.evaluate((to) => location.assign(to), path);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator('h1')).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('with reduced motion the next page is simply there', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/work');
+    await page.locator('[data-next-page]').click();
+    await expect(page.locator('h1')).toHaveText('Playground');
+    await expect(page.locator('html')).not.toHaveAttribute('data-turned');
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 360, height: 740 } });
+
+    test('the menu opens over the page, closes with Escape, and leads to every page', async ({ page }) => {
+      await page.goto('/about');
+      const button = page.getByRole('button', { name: 'Menu', exact: true });
+      const menu = page.locator('[data-menu]');
+      await expect(page.getByRole('navigation', { name: 'Pages' })).toBeHidden();
+      await expect(menu).toBeHidden();
+      await button.click();
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('listitem')).toHaveText(pages.map(([name]) => name));
+      await expect(menu.locator('[aria-current]')).toHaveText('About');
+      // Everything in it is big enough to tap and on screen; the tick is out of the way.
+      for (const link of await menu.locator('a, button').all()) {
+        await expect(link).toBeInViewport();
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await expect(page.locator('[data-tick]')).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+      await expect(button).toBeFocused();
+      await button.click();
+      await menu.getByRole('link', { name: 'Work' }).click();
+      await expect(page.locator('h1')).toHaveText('Work');
     });
-  }
+
+    test('the theme and the language are in the menu', async ({ page }) => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const menu = page.locator('[data-menu]');
+      const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      await menu.getByRole('button', { name: /Switch to (dark|light) theme/ }).click();
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(before);
+      await expect(menu.getByRole('link', { name: 'Diese Seite auf Deutsch' })).toHaveAttribute('href', '/de');
+    });
+  });
+});
+
+test.describe('about', () => {
+  test('has the job, skills and training from the data', async ({ page }) => {
+    await page.goto('/about');
+    await expect(page.locator('#experience h2')).toHaveText('Software Tester at Wimika');
+    for (const g of experience.groups.slice(0, 2)) for (const item of g.items) await expect(page.locator('#experience')).toContainText(item);
+    const more = page.locator('#experience details');
+    await expect(more.locator('li').first()).toBeHidden();
+    await more.locator('summary').click();
+    await expect(more.locator('li').first()).toBeVisible();
+    await expect(page.locator('#skills dt')).toHaveCount(skills.length);
+    await expect(page.locator('#training dt')).toHaveText(education.map((e) => e.title));
+  });
+});
+
+test.describe('sentence', () => {
+  test('lights up as it scrolls into view', async ({ page }) => {
+    const words = page.locator('[data-say] p span');
+    const dim = page.locator('[data-say] p .dim');
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await expect(dim).toHaveCount(await words.count());
+    await page.locator('#projects').scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo(0, document.querySelector('#projects')!.getBoundingClientRect().top + scrollY));
+    await expect(dim).toHaveCount(0);
+  });
+
+  test('is fully lit with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(page.locator('[data-say] p')).toContainText('someone trying to break it.');
+    await expect(page.locator('[data-say] p .dim')).toHaveCount(0);
+  });
 });
 
 test.describe('hiring menu', () => {
@@ -116,14 +266,14 @@ test.describe('hiring menu', () => {
     await expect(panel(page).getByRole('radio', { name: 'A business website', exact: true })).toHaveCount(1);
   });
 
-  test('on desktop it hangs from the button, as wide as the nav, and fits a 720px-tall laptop', async ({ page }) => {
+  test('on desktop it hangs under the header, as wide as the nav, and fits a 720px-tall laptop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await menuButton(page).click();
-    const button = (await menuButton(page).boundingBox())!;
     const nav = (await page.locator('.top-actions').boundingBox())!;
     const box = (await panel(page).boundingBox())!;
-    expect(Math.abs(box.x - button.x)).toBeLessThan(2);
-    expect(Math.abs(box.width - nav.width)).toBeLessThan(2);
+    // Its right edge lines up with the nav's; it never gets narrower than its contents need.
+    expect(Math.abs(box.x + box.width - nav.x - nav.width)).toBeLessThan(2);
+    expect(Math.abs(box.width - Math.max(nav.width, 460))).toBeLessThan(2);
     expect(box.y + box.height).toBeLessThanOrEqual(720);
   });
 
@@ -157,10 +307,11 @@ test.describe('hiring menu', () => {
     await expect(panel(page).getByRole('link', { name: /All the ways to reach me/ })).toHaveAttribute('href', '/#contact');
   });
 
-  test('on a phone it takes the Contact pill’s place and fits the screen', async ({ page }) => {
+  test('on a phone it fits the screen, and takes the menu’s place', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
-    await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await menuButton(page).click();
+    await expect(page.locator('[data-menu]')).toBeHidden();
     const box = (await panel(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(360);
@@ -170,29 +321,25 @@ test.describe('hiring menu', () => {
   });
 });
 
-test.describe('stats card', () => {
+test.describe('numbers', () => {
   const linkhut = projects.find((p) => p.results)!;
-  const release = projects.find((p) => !p.results && p.checks)!;
   const webCount = projects.filter((p) => p.group === 'web').length;
 
   test('every number comes from the project data', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     const card = page.locator('[data-stats]');
-    await expect(card.getByRole('heading', { name: 'By the numbers' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'By the numbers' })).toBeAttached();
     const numbers = await card.locator('[data-count]').evaluateAll((els) => els.map((el) => el.textContent!.trim()));
     for (const n of [
       String(linkhut.results!.passed + linkhut.results!.failed),
-      String(release.checks!.length),
-      String(linkhut.bugs!.length),
       String(webCount + 1),
       '74',
-      '2024',
     ])
       expect(numbers, n).toContain(n);
     // The numbers it shows are the ones it counts up to.
     for (const el of await card.locator('[data-count]').all()) await expect(el).toHaveText((await el.getAttribute('data-count'))!);
-    await expect(card.locator('.rings')).toHaveAttribute('aria-label', /100, .*100, .*100, .*100/);
+    await expect(card).toContainText(`${linkhut.results!.passed} passed, ${linkhut.results!.failed} failed`);
   });
 
   test('counts up when it comes into view, and lands on the real numbers', async ({ page }) => {
@@ -203,7 +350,7 @@ test.describe('stats card', () => {
 
   test('speaks German on the German homepage', async ({ page }) => {
     await page.goto('/de');
-    await expect(page.locator('[data-stats]').getByRole('heading', { name: 'In Zahlen' })).toBeVisible();
+    await expect(page.locator('[data-stats]').getByRole('heading', { name: 'In Zahlen' })).toBeAttached();
     await expect(page.locator('[data-stats]')).toContainText('bestanden');
   });
 });
@@ -343,8 +490,9 @@ test.describe('links', () => {
 
 test.describe('accessibility', () => {
   test('every image has alt text', async ({ page }) => {
-    for (const img of await page.locator('img').all()) {
-      await expect(img).toHaveAttribute('alt', /.*/);
+    for (const path of ['/', '/work', '/playground', '/about']) {
+      await page.goto(path);
+      for (const img of await page.locator('img').all()) await expect(img).toHaveAttribute('alt', /.*/);
     }
   });
 
@@ -358,6 +506,7 @@ test.describe('accessibility', () => {
 });
 
 test.describe('work index', () => {
+  test.beforeEach(({ page }) => page.goto('/work'));
   const rows = (page) => page.locator('[data-work-list] [data-row]');
   const row = (page, slug: string) => page.locator(`[data-work-list] [data-row][data-slug="${slug}"]`);
   const btn = (page, slug: string) => row(page, slug).locator('[data-row-btn]');
@@ -531,7 +680,7 @@ test.describe('project pages', () => {
       await expect(page.locator('h1')).toHaveText(p.title);
       await expect(page.locator('.lede')).toHaveText(caseStudies[p.slug].lede);
       await expect(page.locator('.case-body h2').first()).toBeVisible();
-      await expect(page.getByRole('link', { name: 'All work' })).toHaveAttribute('href', '/#work');
+      await expect(page.getByRole('link', { name: 'All work' })).toHaveAttribute('href', '/work');
       // Websites say how they were built and how they were checked.
       if (p.group === 'web') {
         await expect(page.getByRole('heading', { name: 'What I built' })).toBeVisible();
@@ -548,6 +697,7 @@ test.describe('project pages', () => {
   }
 
   test('every work row opens a case study page', async ({ page }) => {
+    await page.goto('/work');
     const hrefs = await page.locator('[data-work-list] [data-cta]').evaluateAll((links) => links.map((a) => a.getAttribute('href')));
     expect(hrefs.filter((h) => h?.startsWith('/work/'))).toHaveLength(withPages.length);
   });
@@ -599,7 +749,7 @@ test.describe('missing pages', () => {
     expect(res?.status()).toBe(404);
     await expect(page.locator('h1')).toHaveText('This page failed its test.');
     await expect(page.locator('[data-path]')).toHaveText('/no-such-page');
-    await expect(page.getByRole('link', { name: 'See my work' })).toHaveAttribute('href', '/#work');
+    await expect(page.getByRole('link', { name: 'See my work' })).toHaveAttribute('href', '/work');
     await expect(page.getByRole('navigation', { name: 'Projects' }).getByRole('link')).toHaveCount(projects.length);
   });
 });
@@ -639,7 +789,7 @@ test.describe('dark theme', () => {
   test('QA project panels stand out from the dark page', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.reload();
+    await page.goto('/work');
     for (const p of projects.filter((q) => !q.accent)) {
       const bg = await page.locator(`[data-row][data-slug="${p.slug}"] .stage`).evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(bg).toBe('rgb(43, 110, 79)');
@@ -648,38 +798,182 @@ test.describe('dark theme', () => {
 });
 
 test.describe('bug hunt', () => {
-  const bugs = ['delivery', 'total', 'phone', 'pay', 'coupon'];
-  const spot = (page, id) => page.locator(`#bug-hunt [data-spot="${id}"]`);
+  const hunt = (page) => page.locator('#bug-hunt');
+  const part = (page, id) => page.locator(`#bug-hunt [data-spot="${id}"]`);
+  const button = (page, name) => hunt(page).getByRole('button', { name });
+  const says = async (page, id) => (await part(page, id).innerText()).trim();
+  const arm = (page) => page.locator('#bug-hunt [data-arm]');
+  const report = async (page, id) => {
+    await arm(page).click();
+    await part(page, id).locator('[data-hit]').click();
+  };
+  const play = (page, bugs = 'typo,dollars,total,twice,stock', path = '/playground') => page.goto(`${path}?bugs=${bugs}`);
 
-  test('finding all five bugs ends the game', async ({ page }) => {
-    await page.locator('#bug-hunt').scrollIntoViewIfNeeded();
-    for (const id of bugs) await spot(page, id).click();
-    await expect(page.locator('#bug-hunt [data-found]')).toHaveText('5');
-    await expect(page.locator('#bug-hunt .found-list li.is-found')).toHaveCount(5);
-    await expect(page.locator('#bug-hunt [data-end-line]')).toContainText('All 5');
+  // How each planted bug shows itself, starting from a fresh shop.
+  // `force`: on a healthy shop these buttons are off (aria-disabled), and pressing them must do nothing.
+  const shows: Record<string, (page) => Promise<boolean>> = {
+    typo: async (page) => (await says(page, 'pay')) === 'Procced to payment',
+    dollars: async (page) => (await says(page, 'delivery')).includes('$'),
+    sticks: async (page) => {
+      const [button, shop] = await Promise.all([page.locator('#bug-hunt [data-apply]').boundingBox(), page.locator('#bug-hunt [data-shop]').boundingBox()]);
+      return button!.x + button!.width > shop!.x + shop!.width;
+    },
+    photo: (page) => hunt(page).getByRole('img', { name: 'Photo missing' }).isVisible(),
+    pale: (page) => part(page, 'secure').evaluate((el) => getComputedStyle(el).color === 'rgb(230, 227, 238)'),
+    total: async (page) => {
+      await button(page, 'One more').click();
+      return (await says(page, 'total')).includes('₦14,000');
+    },
+    twice: async (page) => {
+      for (let i = 0; i < 2; i++) await page.locator('#bug-hunt [data-apply]').click({ force: true });
+      return (await says(page, 'discount')).includes('−₦2,500');
+    },
+    below: async (page) => {
+      await button(page, 'One fewer').click({ force: true });
+      return (await page.locator('#bug-hunt [data-qty]').innerText()) === '0';
+    },
+    over: async (page) => {
+      for (let i = 0; i < 5; i++) await button(page, 'One more').click({ force: true });
+      return (await page.locator('#bug-hunt [data-qty]').innerText()) === '6';
+    },
+    letters: async (page) => {
+      await hunt(page).getByLabel('Phone', { exact: true }).fill('08012ab4567');
+      return (await hunt(page).getByLabel('Phone', { exact: true }).inputValue()).includes('ab');
+    },
+    short: async (page) => {
+      await hunt(page).getByLabel('Phone', { exact: true }).fill('0801234567');
+      await page.locator('#bug-hunt [data-pay]').click();
+      return hunt(page).getByText('Order placed. Thank you.').isVisible();
+    },
+    stock: async (page) => {
+      await page.locator('#bug-hunt [data-pay]').click();
+      return (await says(page, 'stock')) === '5 left';
+    },
+  };
+  const rounds = ['typo,dollars,total,twice,stock', 'photo,pale,below,letters,stock', 'sticks,pale,over,short,total'];
+  for (const id of Object.keys(shows)) {
+    test(`the "${id}" bug is there when planted, gone when not, and fixed once reported`, async ({ page }) => {
+      await play(page, rounds.find((r) => !r.split(',').includes(id)));
+      expect(await shows[id](page)).toBe(false);
+      await play(page, rounds.find((r) => r.split(',').includes(id)));
+      expect(await shows[id](page)).toBe(true);
+      await report(page, allBugs[id].at[0]);
+      await expect(page.locator('#bug-hunt [data-found]')).toHaveText('1');
+      await expect(page.locator('#bug-hunt [data-status]')).toHaveText(`${allBugs[id].en.title}: fixed.`);
+      await button(page, 'Reload the shop').click();
+      expect(await shows[id](page)).toBe(false);
+    });
+  }
+
+  test('the shop does its sums right once its bugs are fixed', async ({ page }) => {
+    await play(page, 'photo,pale,below,letters,stock');
+    await button(page, 'One more').click();
+    await button(page, 'Apply').click();
+    expect(await says(page, 'subtotal')).toContain('₦25,000');
+    expect(await says(page, 'discount')).toContain('−₦2,500');
+    expect(await says(page, 'total')).toContain('₦24,000');
+    await page.locator('#bug-hunt [data-pay]').click();
+    await report(page, 'stock');
+    await expect(part(page, 'stock')).toHaveText('3 left');
   });
 
-  test('tapping something that works counts as a miss', async ({ page }) => {
-    await spot(page, 'title').click();
-    await expect(page.locator('#bug-hunt [data-misses]')).toHaveText('1');
+  test('reporting all five ends the round, and the score is kept', async ({ page }) => {
+    await play(page);
+    for (const id of ['pay', 'delivery', 'total', 'coupon', 'stock']) await report(page, id);
+    await expect(page.locator('#bug-hunt [data-verdict]')).toHaveText('Ready to ship');
+    await expect(page.locator('#bug-hunt [data-rows] li.is-fixed')).toHaveCount(5);
+    const score = Number(await page.locator('#bug-hunt [data-score]').innerText());
+    expect(score).toBeGreaterThan(500);
+    await page.reload();
+    await expect(page.locator('#bug-hunt [data-best]')).toHaveText(`Your best: ${score}`);
+  });
+
+  test('a wrong report costs five seconds, and using the shop costs nothing', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await play(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await button(page, 'One more').click();
+    await expect(page.locator('#bug-hunt [data-time]')).toHaveText('60');
+    await report(page, 'name');
+    await expect(page.locator('#bug-hunt [data-time]')).toHaveText('55');
+    await expect(page.locator('#bug-hunt [data-status]')).toHaveText('Product name: that works. −5 seconds.');
     await expect(page.locator('#bug-hunt [data-found]')).toHaveText('0');
   });
 
-  test('can be played with a keyboard', async ({ page }) => {
-    await spot(page, 'total').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#bug-hunt [data-found]')).toHaveText('1');
-  });
-
-  test('when time runs out, the missed bugs are shown', async ({ page }) => {
+  test('gives a hint when nothing is found for a while, then ends when time runs out', async ({ page }) => {
     // Reduced motion keeps the arcade's demo still, so fast-forwarding a minute doesn't draw 3,600 frames.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install();
-    await page.goto('/');
-    await spot(page, 'phone').click();
-    await page.clock.runFor(61_000);
-    await expect(page.locator('#bug-hunt .found-list li.is-missed')).toHaveCount(4);
-    await expect(page.locator('#bug-hunt [data-end-line]')).toContainText('1 of 5');
+    await play(page);
+    await report(page, 'pay');
+    await page.clock.runFor(13_000);
+    await expect(page.locator('#bug-hunt [data-status]')).toHaveText('Hint: check every amount.');
+    await page.clock.runFor(48_000);
+    await expect(page.locator('#bug-hunt [data-verdict]')).toHaveText('Shipped with 4 bugs');
+    await expect(page.locator('#bug-hunt [data-rows] li.is-missed')).toHaveCount(4);
+    await expect(page.locator('#bug-hunt [data-score]')).toHaveText('100');
+  });
+
+  test('every round mixes two bugs you can see with three you can’t, and brings new ones', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await page.goto('/playground');
+    let last: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await arm(page).click();
+      await page.clock.runFor(61_000);
+      const titles = await page.locator('#bug-hunt [data-rows] strong').allInnerTexts();
+      const round = titles.map((title) => Object.keys(allBugs).find((id) => allBugs[id].en.title === title)!);
+      expect(new Set(round).size).toBe(5);
+      expect(round.filter((id) => allBugs[id].look)).toHaveLength(2);
+      expect(new Set(round.map((id) => allBugs[id].at[0])).size).toBe(5);
+      expect(round.filter((id) => last.includes(id)).length).toBeLessThanOrEqual(3);
+      last = round;
+      await button(page, 'Play again with new bugs').click();
+    }
+  });
+
+  test('can be played with a keyboard', async ({ page }) => {
+    await play(page);
+    await arm(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(part(page, 'brand').locator('[data-hit]')).toBeFocused();
+    // While reporting, the shop's own controls are out of the way.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(part(page, 'brand').locator('[data-hit]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(arm(page)).toBeFocused();
+    await expect(part(page, 'total').locator('[data-hit]')).toBeHidden();
+    await page.keyboard.press('Enter');
+    const total = button(page, 'Total: ₦14,000');
+    for (let i = 0; i < 14 && !(await total.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#bug-hunt [data-found]')).toHaveText('1');
+    await expect(arm(page)).toBeFocused();
+  });
+
+  test('on a phone, the clock and the Report button stay in view while playing, and the tick makes way', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await play(page, 'sticks,pale,over,short,total');
+    await button(page, 'One more').click();
+    await page.locator('#bug-hunt [data-shop]').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await expect(page.locator('#bug-hunt [data-clock]')).toBeInViewport({ ratio: 1 });
+    await expect(arm(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-tick]')).toBeHidden();
+    // The two are one bar: no gap between them for the shop to show through.
+    const [bar, controls] = await Promise.all([page.locator('#bug-hunt .bar').boundingBox(), page.locator('#bug-hunt [data-controls]').boundingBox()]);
+    expect(bar!.y + bar!.height).toBeGreaterThanOrEqual(controls!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+
+  test('in German, the game speaks German and the shop stays English', async ({ page }) => {
+    await play(page, 'typo,dollars,total,twice,stock', '/de/playground');
+    await expect(arm(page)).toHaveText('Bug melden');
+    await expect(part(page, 'pay')).toHaveText('Procced to payment');
+    await report(page, 'pay');
+    await expect(page.locator('#bug-hunt [data-status]')).toHaveText('Tippfehler auf dem Bezahl-Button: behoben.');
   });
 });
 
@@ -696,7 +990,7 @@ test.describe('private inbox', () => {
   });
 
   test('is not linked from the site', async ({ page }) => {
-    for (const path of ['/', '/websites', '/work/linkhut']) {
+    for (const path of ['/', '/work', '/playground', '/about', '/websites', '/work/linkhut']) {
       await page.goto(path);
       await expect(page.locator('a[href*="inbox"]')).toHaveCount(0);
     }
@@ -706,6 +1000,9 @@ test.describe('private inbox', () => {
 test.describe('german pages', () => {
   for (const [path, enPath, h1] of [
     ['/de', '/', /Ich baue Websites/],
+    ['/de/work', '/work', /^Arbeiten$/],
+    ['/de/playground', '/playground', /^Spielwiese$/],
+    ['/de/about', '/about', /^Über mich$/],
     ['/de/websites', '/websites', /Eine Website, die Ihre Kunden/],
   ] as const) {
     test(`${path} is in German and points to its English twin`, async ({ page }) => {
@@ -724,12 +1021,14 @@ test.describe('german pages', () => {
 
   test('the German homepage keeps visitors on German pages where they exist', async ({ page }) => {
     await page.goto('/de');
-    await expect(page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Arbeiten' })).toHaveAttribute('href', '#work');
+    await expect(page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Arbeiten' })).toHaveAttribute('href', '/de/work');
+    await expect(page.locator('[data-next-page]')).toHaveAttribute('href', '/de/work');
     await expect(page.locator('#contact').getByRole('link', { name: /So arbeite ich/ })).toHaveAttribute('href', '/de/websites');
     await page.getByRole('button', { name: 'Sie suchen?' }).click();
     await page.getByRole('radio', { name: 'Eine Firmen-Website' }).check();
     await expect(page.locator('[data-route="business"] li a').first()).toHaveAttribute('href', '/de/websites');
     // Case studies are English, and say so.
+    await page.goto('/de/work');
     await expect(page.locator('[data-work-list] [data-cta]').first()).toContainText('(EN)');
   });
 
@@ -751,14 +1050,14 @@ test.describe('german pages', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-headline', 'broken');
   });
 
-  test('German pages fit a 360px phone', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    for (const path of ['/de', '/de/websites']) {
+  test('German pages fit small phones, down to 320px', async ({ page }) => {
+    for (const path of ['/de', '/de/work', '/de/playground', '/de/about', '/de/websites']) {
       await page.goto(path);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, path).toBeLessThanOrEqual(0);
-      const header = (await page.locator('.top-inner').boundingBox())!;
-      expect(header.width, path).toBeLessThanOrEqual(360);
+      for (const width of [360, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        const widest = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(widest, `${path} at ${width}`).toBeLessThanOrEqual(width);
+      }
     }
   });
 
@@ -784,6 +1083,7 @@ test.describe('german browser', () => {
 });
 
 test.describe('bug blaster', () => {
+  test.beforeEach(({ page }) => page.goto('/playground'));
   const game = (page) => page.locator('[data-blaster-dialog]');
   const play = (page) => page.locator('[data-blaster]').getByRole('button', { name: 'Play' });
 
@@ -837,10 +1137,14 @@ test.describe('bug blaster', () => {
 });
 
 test.describe('site feedback', () => {
+  test.beforeEach(({ page }) => page.goto('/playground?bugs=typo,dollars,total,twice,stock'));
   const card = (page) => page.locator('[data-feedback]');
   const winGame = async (page) => {
     await page.locator('#bug-hunt').scrollIntoViewIfNeeded();
-    for (const id of ['delivery', 'total', 'phone', 'pay', 'coupon']) await page.locator(`#bug-hunt [data-spot="${id}"]`).click();
+    for (const id of ['pay', 'delivery', 'total', 'coupon', 'stock']) {
+      await page.locator('#bug-hunt [data-arm]').click();
+      await page.locator(`#bug-hunt [data-spot="${id}"] [data-hit]`).click();
+    }
   };
   // Catches what would be sent to Firestore and answers with the given status.
   const capture = async (page, status = 200) => {
@@ -942,10 +1246,15 @@ test.describe('small-business page', () => {
 });
 
 test.describe('responsive', () => {
-  test('no sideways scroll on a 360px phone', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+  test('no sideways scroll, from a 360px phone to a laptop', async ({ page }) => {
+    for (const path of ['/', '/work', '/playground', '/about']) {
+      await page.goto(path);
+      for (const width of [360, 600, 721, 900, 1280]) {
+        await page.setViewportSize({ width, height: 780 });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+      }
+    }
   });
 });
 
@@ -955,8 +1264,12 @@ test.describe('3D desk', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
   });
 
-  test('the Work section links to it', async ({ page }) => {
-    await page.locator('#work').getByRole('link', { name: /my desk, in 3D/ }).click();
+  test('the homepage and the Playground lead to it, with a picture of it', async ({ page }) => {
+    await page.goto('/playground');
+    await expect(page.locator('[data-desk-band] img')).toHaveAttribute('alt', /3D desk/);
+    await expect(page.getByRole('link', { name: 'Open the desk' })).toHaveAttribute('href', '/desk');
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Open the desk' }).click();
     await expect(page).toHaveURL(/\/desk$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick something up.');
   });
@@ -1125,6 +1438,7 @@ test.describe('tick', () => {
     await page.mouse.up();
   };
   const atHome = (page) => expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+  const onFloor = (page) => expect(page.locator('body > [data-tick].is-floor')).toHaveCount(1);
 
   test('sits on the top edge of the test panel, hidden from screen readers', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1138,14 +1452,32 @@ test.describe('tick', () => {
     expect(under.filter((tag) => ['BUTTON', 'A', 'H1', 'P'].includes(tag))).toEqual([]);
   });
 
-  test('dropped on a closed project row, it opens that row and goes home', async ({ page }) => {
+  test('dropped on a closed project row, it opens that row and goes back', async ({ page }) => {
+    await page.goto('/work');
     await page.setViewportSize({ width: 1440, height: 2600 });
     const p = projects[2];
     const btn = page.locator(`[data-row][data-slug="${p.slug}"] [data-row-btn]`);
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     await dragTo(page, await center(btn));
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
-    await atHome(page);
+    await onFloor(page);
+  });
+
+  test('dropped on any other heading, it measures its contrast', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/about');
+    await dragTo(page, { x: 400, y: (await center(page.locator('h1'))).y });
+    // The ratio for the heading's two colours, worked out here on its own.
+    const ratio = await page.locator('h1').evaluate((h) => {
+      const light = (c: string) => {
+        const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => (Number(v) / 255 <= 0.04045 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [a, b] = [light(getComputedStyle(h).color), light(getComputedStyle(document.body).backgroundColor)];
+      return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(1);
+    });
+    await expect(page.locator('[data-tick-toast]')).toContainText(`About › contrast ${ratio}:1`);
+    await onFloor(page);
   });
 
   test('dropped on the broken headline, it runs the tests and puts it back', async ({ page }) => {
@@ -1176,22 +1508,61 @@ test.describe('tick', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test('tap it, then tap a project to check it', async ({ page }) => {
+      await page.goto('/work');
       await tick(page).tap();
       await expect(page.locator('[data-tick-card]')).toBeVisible();
       const btn = page.locator(`[data-row][data-slug="${projects[3].slug}"] [data-row-btn]`);
       await btn.tap();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await expect(page.locator('[data-tick-card]')).toBeHidden();
-      await atHome(page);
+      await onFloor(page);
     });
 
     test('"Put it back" puts it down without checking anything', async ({ page }) => {
+      await page.goto('/work');
       await tick(page).tap();
       await page.getByRole('button', { name: 'Put it back' }).tap();
       await expect(page.locator('[data-tick-card]')).toBeHidden();
       await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
       await expect(tick(page)).not.toHaveClass(/is-lifted/);
     });
+  });
+});
+
+test.describe('tick, walking', () => {
+  const tick = (page) => page.locator('[data-tick]');
+  const left = async (page) => (await tick(page).boundingBox())!.x;
+
+  test('hops off the panel, walks along the bottom as you scroll, and hops back', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(tick(page)).toHaveClass(/is-floor/);
+    await expect(tick(page)).not.toHaveClass(/is-dropping/);
+    const start = await left(page);
+    const box = (await tick(page).boundingBox())!;
+    expect(box.y + box.height).toBeGreaterThan(890);
+    await page.evaluate(() => scrollTo(0, 1e6));
+    await expect.poll(() => left(page)).toBeGreaterThan(1300);
+    expect(await left(page)).toBeGreaterThan(start);
+    // The green line reaches as far as it has walked.
+    const line = (await page.locator('[data-walk-line]').boundingBox())!;
+    expect(line.width).toBeGreaterThan(1300);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+  });
+
+  test('with reduced motion it stays where it is, and there is no line', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await page.evaluate(() => scrollTo(0, 1200));
+    await page.waitForTimeout(300);
+    await expect(page.locator('.term-wrap > [data-tick]')).toHaveCount(1);
+    await page.goto('/about');
+    await page.evaluate(() => scrollTo(0, 1200));
+    await page.waitForTimeout(300);
+    expect(await left(page)).toBeLessThan(30);
+    expect((await page.locator('[data-walk-line]').boundingBox())!.width).toBe(0);
   });
 });
 
@@ -1246,9 +1617,9 @@ test.describe('intro', () => {
   });
 
   test('is skipped when a visit starts at a section, and that uses up the visit', async ({ page }) => {
-    await page.goto('/#work');
+    await page.goto('/#contact');
     await expect(html(page)).not.toHaveClass(/has-intro/);
-    await expect(page.locator('#work h2')).toBeInViewport();
+    await expect(page.locator('#contact h2')).toBeInViewport();
     await page.goto('/');
     await expect(html(page)).not.toHaveClass(/has-intro/);
   });

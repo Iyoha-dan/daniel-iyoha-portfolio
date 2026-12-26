@@ -3,18 +3,17 @@
 // matter for it, plus the right next step (CV, email or WhatsApp). Routes live in profile.ts.
 // Switching routes is CSS only (:has on the checked radio); the script opens/closes the panel.
 // The roles look like a role-select screen in a game: three cards with their own icons.
-import { pathFor, profileFor, ui, type Lang } from '../i18n';
+import { pathFor, profileFor, ui, type Lang, type PageId } from '../i18n';
 
 interface Props {
-  home?: boolean;
+  page?: PageId;
   lang?: Lang;
-  // The same page in the other language (phones show it here; the header has no room).
-  alt?: string;
 }
-const { home = false, lang = 'en', alt } = Astro.props;
+const { page, lang = 'en' } = Astro.props;
 const { person, projects, hireRoutes } = profileFor(lang);
 const t = ui[lang].hire;
-const to = (id: string) => (home ? `#${id}` : `${pathFor(lang, '/')}#${id}`);
+// The test panel is on the homepage; the ways to get in touch end every main page.
+const to = (id: string) => ((id === 'contact' ? page : page === 'home') ? `#${id}` : `${pathFor(lang, '/')}#${id}`);
 
 // Size of this site's own test suite, from the last `npm test` run.
 type Run = { stats: { expected: number; unexpected: number; flaky?: number } };
@@ -104,8 +103,6 @@ const icons: Record<string, string> = {
 
     <div class="hire-links">
     <a class="hire-more" href={to('contact')}>{t.more}</a>
-    {alt && lang === 'de' && <a class="hire-more hire-lang" href={alt} hreflang="en" lang="en" data-lang-switch="en">{t.otherLang}</a>}
-    {alt && lang === 'en' && <a class="hire-more hire-lang" href={alt} hreflang="de" lang="de" data-lang-switch="de">Diese Seite auf Deutsch →</a>}
     </div>
   </div>
 </div>
@@ -170,32 +167,41 @@ const icons: Record<string, string> = {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
-    padding: 0 14px;
-    border: 1px solid var(--line-strong);
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--ink);
     border-radius: 999px;
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--mono);
-    font-size: 0.8rem;
+    background: var(--ink);
+    color: var(--paper);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition:
       background-color 150ms ease,
       border-color 150ms ease;
   }
+  @media (max-width: 350px) {
+    .hire-btn {
+      gap: 6px;
+      padding: 0 12px;
+    }
+  }
   .hire-btn svg {
     transition: transform 200ms var(--ease-out);
   }
   .hire-btn[aria-expanded='true'] {
-    background: var(--paper-2);
-    border-color: var(--ink);
+    background: var(--pass);
+    border-color: var(--pass);
   }
-  .hire-btn[aria-expanded='true'] svg {
+  :global(:root) .hire-btn[aria-expanded='true'] svg {
     transform: rotate(180deg);
   }
   @media (hover: hover) and (pointer: fine) {
     .hire-btn:hover {
-      border-color: var(--ink);
+      background: var(--pass);
+      border-color: var(--pass);
     }
   }
 
@@ -218,16 +224,16 @@ const icons: Record<string, string> = {
   .hire-panel[hidden] {
     display: none;
   }
-  /* Desktop and tablets: as wide as the nav cluster it opens from (the Hiring? button to the
-     theme toggle), left edge under the button, growing out of it; picks and buttons side by side. */
-  @media (min-width: 561px) {
+  /* Desktop and tablets: as wide as the nav cluster it opens from (the pages to the theme
+     toggle); picks and buttons side by side. */
+  @media (min-width: 721px) {
     .hire-panel {
       top: calc(100% + 20px);
-      left: 0;
+      left: auto;
       right: 0;
-      width: auto;
-      min-width: 440px;
-      transform-origin: top left;
+      width: 100%;
+      min-width: 460px;
+      transform-origin: 65% top;
     }
     .route-body {
       display: grid;
@@ -428,10 +434,6 @@ const icons: Record<string, string> = {
     background: var(--ink);
     border-color: var(--ink);
     color: var(--paper);
-  }
-  .hire-more.hire-lang {
-    display: flex;
-    width: fit-content;
   }
   .hire-more {
     display: inline-flex;

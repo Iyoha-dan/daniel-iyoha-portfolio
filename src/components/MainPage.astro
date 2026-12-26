@@ -1,0 +1,30 @@
+---
+// What Work, Playground and About share: the page turn, header, contact ending, footer and tick.
+// (The homepage has the same parts, with its own opening.)
+import Base from '../layouts/Base.astro';
+import PageTurn from './PageTurn.astro';
+import SiteHeader from './SiteHeader.astro';
+import SiteFooter from './SiteFooter.astro';
+import Contact from './Contact.astro';
+import Tick from './Tick.astro';
+import { mainPages, pathFor, profileFor, ui, type Lang, type PageId } from '../i18n';
+
+interface Props {
+  page: PageId;
+  lang: Lang;
+  description: string;
+}
+const { page, lang, description } = Astro.props;
+const alt = pathFor(lang === 'de' ? 'en' : 'de', mainPages.find((p) => p.id === page)!.path);
+---
+
+<Base turns lang={lang} title={`${ui[lang].nav[page]} · ${profileFor(lang).person.name}`} description={description}>
+  <PageTurn />
+  <SiteHeader page={page} lang={lang} alt={alt} />
+  <main id="main">
+    <slot />
+    <Contact page={page} lang={lang} />
+  </main>
+  <SiteFooter lang={lang} />
+  <Tick lang={lang} />
+</Base>

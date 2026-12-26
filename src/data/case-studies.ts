@@ -139,10 +139,84 @@ export const caseStudies: Record<string, CaseStudy> = {
       {
         heading: 'How I checked it',
         list: [
-          '13 Playwright tests run against the built site in Chrome: the danfo reaches each stop as you scroll, the words are HTML and not drawn into the 3D, the tracker example works, and the theme switch works halfway down the route.',
+          '20 Playwright tests run against the built site in Chrome: the danfo reaches each stop as you scroll, the words are HTML and not drawn into the 3D, the tracker example works, and the theme switch works halfway down the route.',
           'No WebGL, or a request for reduced motion: the page shows still pictures of each stop instead, and never downloads the 3D code. The theme switch is instant for reduced motion.',
-          'On phones the opening map is a picture first; the 3D starts on the first touch or scroll. That took phone Lighthouse performance from 76 to 100.',
+          'The loading screen stays until the whole 3D map is drawn. That was a trade: phone Lighthouse performance went from 99 to 71, because the heavy work now happens up front, but on a simulated slow phone the longest freeze on the first scroll went from 374 ms to 17 ms.',
           'Checked on desktop and phone in light and dark, including the middle of the route, where the camera is close to the street.',
+        ],
+      },
+    ],
+  },
+
+  'ojo-perfume': {
+    lede: 'A concept shop for a perfume and body spray brand I made up. Òjò is Yoruba for rain, and the whole site follows that idea: the homepage is a Lagos rainstorm you scroll through, and the shop after it is the calm, clear air.',
+    facts: [
+      { label: 'Role', value: 'Designed and built it' },
+      { label: 'Type', value: 'Concept shop, ten products' },
+      { label: 'Brand', value: 'Invented for the piece' },
+    ],
+    sections: [
+      {
+        heading: 'The idea',
+        paragraphs: [
+          'You can’t smell a website, so this one shows you the weather instead. The opening line is "Smells like the rain just reached Lagos." As you scroll, the wind comes first, then the downpour on the glass, then steam off the ground. The body spray arrives last, as the air clears.',
+          'I also wanted it to sell and not only look good, so the storm leads into a full shop. The first catalogue felt bland after the storm. I redesigned it so the sky carries on through the product pages, while prices and buttons stay quick to find.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          'The storm in WebGL, without a 3D library: a round rippled glass bottle with a clay cap, wet ground, a changing sky and drops that merge and run down the glass.',
+          'A ten-product catalogue: five perfumes in two sizes and five body sprays, each with its own page.',
+          'A cart that remembers what is in it, delivery costs for Lagos and other states, and a checkout that explains mistakes next to the field.',
+          'A loading screen where the logo fills with rainwater, then lands in the corner as the storm opens. The shop and cart work while it plays.',
+          'Every product picture comes from the site’s own 3D. No AI images.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          '28 Playwright tests. One buys from start to finish and checks every total; others cover a damaged saved cart, two tabs open at once and blocked storage.',
+          'On a real iPhone, the page froze for a fifth of a second when the spray can arrived. I now draw the can once out of sight while the page loads, and the freeze is gone.',
+          'On my Windows laptop, the bottle first took 47 seconds to get ready. Splitting the drawing into smaller steps brought that down to about 7, with a still picture showing meanwhile.',
+          'Reduced motion, or no 3D support: six still scenes tell the same story.',
+          'The site is hidden from search engines on purpose, because the brand isn’t real, so I left out Lighthouse’s SEO score.',
+        ],
+      },
+    ],
+  },
+
+  'tan-solar': {
+    lede: 'A concept site for a solar company I made up. It shows one Lagos street from 7:00 am to 8:30 pm, and what happens in one home when the grid goes and the lights stay on.',
+    facts: [
+      { label: 'Role', value: 'Designed and built it' },
+      { label: 'Type', value: 'Concept site, one page' },
+      { label: 'Brand', value: 'Invented for the piece' },
+    ],
+    sections: [
+      {
+        heading: 'The idea',
+        paragraphs: [
+          'Solar sites tend to lead with panels and numbers. This one leads with the evening everybody in Lagos knows: the grid goes and the street turns dark. You scroll through the day, see the battery fill, and watch one home stay lit, then all eight.',
+          'My first version used simple block houses, and it looked like a toy. I rebuilt the whole page around one camera move with textured models and real light.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          'The street in Three.js: the camera flies over the panels, drops to the battery and goes through the window into a furnished living room. Furniture, textures and sky are free (CC0) Poly Haven models.',
+          'The words stay real HTML, with a clock and a count of lit homes that follow the scroll.',
+          'A calculator: choose what should stay on and for how many hours, and it suggests an inverter and a battery. It shows how it works that out, and carries the answer into the quote form.',
+          'A loading screen set in the hour before sunrise, which shows real progress. If the 3D is slow, it offers a way in without it.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          '9 Playwright tests. Two scroll through the whole day, on desktop and phone, and check the clock, the words and the number of lit homes, forwards and back.',
+          'The calculator’s sums and the quote form’s error messages have tests of their own.',
+          'Reduced motion gets pictures and every line of the story, and never downloads the 3D.',
+          'The site is hidden from search engines on purpose, because the company isn’t real.',
         ],
       },
     ],

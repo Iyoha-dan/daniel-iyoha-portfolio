@@ -1,0 +1,172 @@
+---
+// /about and /de/about: who I am, the job, skills and training.
+import MainPage from './MainPage.astro';
+import { profileFor, ui, type Lang } from '../i18n';
+
+const { lang = 'en' } = Astro.props as { lang?: Lang };
+const { person, experience, skills, education } = profileFor(lang);
+const t = ui[lang];
+const [main, rest] = [experience.groups.slice(0, 2), experience.groups.slice(2)];
+---
+
+<MainPage page="about" lang={lang} description={t.about.intro}>
+  <section class="wrap page-top" aria-labelledby="about-title">
+    <h1 id="about-title" class="page-title">{t.nav.about}</h1>
+    <p class="intro">{t.about.intro}</p>
+    <div class="actions">
+      {person.cv && <a class="btn btn-solid" href="/cv">{t.contact.viewCv}</a>}
+      <a class="btn btn-ghost" href={person.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <section id="experience" class="wrap gap-top" aria-labelledby="exp-title">
+    <h2 id="exp-title" class="big">{t.about.role}</h2>
+    <p class="lede-lg since">{t.about.since}</p>
+    <p class="full-title">{t.about.fullTitle}: {experience.title}</p>
+    <div class="groups">
+      {main.map((g) => (
+        <div data-reveal>
+          <h3>{g.label}</h3>
+          <ul>{g.items.map((i) => <li>{i}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+    <details>
+      <summary>{t.about.also} <span class="sign" aria-hidden="true"></span></summary>
+      <div class="groups">
+        {rest.map((g) => (
+          <div>
+            <h3>{g.label}</h3>
+            <ul>{g.items.map((i) => <li>{i}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </details>
+  </section>
+
+  <section id="skills" class="wrap gap-top" aria-labelledby="skills-title">
+    <h2 id="skills-title" class="big">{t.about.skills}</h2>
+    <dl>
+      {skills.map((s) => (
+        <div>
+          <dt>{s.label}{s.note && `, ${s.note}`}</dt>
+          <dd>{s.items.join(', ')}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section id="training" class="wrap gap-top" aria-labelledby="training-title">
+    <h2 id="training-title" class="big">{t.about.training}</h2>
+    <dl>
+      {education.map((e) => (
+        <div>
+          <dt>{e.title}</dt>
+          <dd>{e.detail}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</MainPage>
+
+<style>
+  .intro {
+    max-width: 24em;
+    margin-top: clamp(28px, 4vw, 56px);
+    font-size: clamp(1.6rem, 1.25rem + 1.6vw, 2.75rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    text-wrap: pretty;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+  }
+  .since {
+    margin-top: 20px;
+  }
+  .full-title {
+    margin-top: 8px;
+    color: var(--ink-3);
+  }
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px 64px;
+    margin-top: clamp(36px, 4vw, 56px);
+  }
+  h3 {
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  ul {
+    display: grid;
+    gap: 16px;
+    margin-top: 18px;
+    padding: 0;
+    list-style: none;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  details {
+    margin-top: 40px;
+  }
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 44px;
+    font-size: clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem);
+    font-weight: 650;
+    color: var(--pass);
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .sign::before {
+    content: '+';
+  }
+  details[open] .sign::before {
+    content: '−';
+  }
+  details .groups {
+    margin-top: 24px;
+  }
+  dl {
+    margin: clamp(28px, 3.2vw, 44px) 0 0;
+  }
+  dl div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
+    gap: 4px 40px;
+    padding-block: 20px;
+    border-top: 1px solid var(--line);
+  }
+  dl div:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.3rem);
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  dd {
+    margin: 0;
+    font-size: clamp(1.06rem, 1rem + 0.2vw, 1.19rem);
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  @media (max-width: 720px) {
+    .groups,
+    dl div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

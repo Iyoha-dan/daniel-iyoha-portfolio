@@ -1,55 +1,77 @@
 ---
-// Sticky header shared by every page. On the homepage the links scroll within the page;
-// elsewhere they lead back to the homepage sections.
+// Sticky header shared by every page: the main pages, "Hiring?", the language and the theme. Phones
+// get the pages, the language and the theme behind a Menu button.
 import ThemeToggle from './ThemeToggle.astro';
 import HireMenu from './HireMenu.astro';
 import Logo from './Logo.astro';
 import { person } from '../data/profile';
-import { pathFor, ui, type Lang } from '../i18n';
+import { mainPages, pathFor, ui, type Lang, type PageId } from '../i18n';
 
 interface Props {
-  home?: boolean;
+  // Which main page this is, if it is one.
+  page?: PageId;
   lang?: Lang;
   // The same page in the other language, when there is one: shows the EN | DE switch (and, on
   // English pages, a one-line suggestion for visitors whose browser prefers German).
   alt?: string;
 }
-const { home = false, lang = 'en', alt } = Astro.props;
+const { page, lang = 'en', alt } = Astro.props;
 const t = ui[lang];
+const home = page === 'home';
 const homeHref = pathFor(lang, '/');
-const to = (id: string) => (home ? `#${id}` : `${homeHref}#${id}`);
 
-const nav = [
-  { id: 'work', label: t.nav.work },
-  { id: 'experience', label: t.nav.experience },
-  { id: 'skills', label: t.nav.skills },
-];
+// Case studies belong to Work, the desk to the Playground.
+const path = Astro.url.pathname;
+const within: PageId | undefined = page ?? (/\/work\//.test(path) ? 'work' : /\/desk/.test(path) ? 'play' : undefined);
+const here = (id: PageId) => (page === id ? 'page' : within === id ? 'true' : undefined);
+const nav = mainPages.map((p) => ({ id: p.id, href: pathFor(lang, p.path), label: t.nav[p.id] }));
 const other: Lang = lang === 'de' ? 'en' : 'de';
 ---
 
 <header class="top">
   <div class="lights" aria-hidden="true">{Array.from({ length: 36 }, () => <span />)}</div>
   <div class="wrap top-inner">
-    <a class="brand" href={home ? '#main' : homeHref} aria-label={home ? `${person.name}, ${t.nav.backToTop}` : `${person.name}, ${t.nav.home}`}>
+    <a class="brand" href={home ? '#main' : homeHref} aria-label={home ? `${person.name}, ${t.nav.backToTop}` : `${person.name}, ${t.nav.homeLink}`}>
       <Logo height={24} />
     </a>
     <div class="top-actions">
-      <HireMenu home={home} lang={lang} alt={alt} />
-      <nav aria-label={t.nav.sections}>
+      <nav class="pages" aria-label={t.nav.pages}>
         <ul>
-          {nav.map((item) => <li><a href={to(item.id)}>{item.label}</a></li>)}
-          <li><a class="nav-cta" href={to('contact')}>{t.nav.contact}</a></li>
+          {nav.slice(1).map((item) => (
+            <li>
+              <a href={item.href} aria-current={here(item.id)} data-astro-prefetch>{item.label}</a>
+            </li>
+          ))}
         </ul>
       </nav>
-      {
-        alt && (
-          <a class="lang-switch" href={alt} hreflang={other} lang={other} aria-label={t.lang.switchLabel} data-lang-switch={other}>
-            {t.lang.switchShort}
-          </a>
-        )
-      }
-      <ThemeToggle lang={lang} />
+      <HireMenu page={page} lang={lang} />
+      <div class="settings">
+        {
+          alt && (
+            <a class="lang-switch" href={alt} hreflang={other} lang={other} aria-label={t.lang.switchLabel} data-lang-switch={other}>
+              {t.lang.switchShort}
+            </a>
+          )
+        }
+        <ThemeToggle lang={lang} />
+      </div>
+      <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-menu" data-menu-toggle data-open-label={t.nav.menu} data-close-label={t.nav.close}>{t.nav.menu}</button>
     </div>
+  </div>
+  <div class="menu" id="site-menu" data-menu hidden>
+    <nav class="wrap" aria-label={t.nav.menu}>
+      <ul>
+        {nav.map((item) => (
+          <li>
+            <a href={item.href} aria-current={here(item.id)}>{item.label}</a>
+          </li>
+        ))}
+      </ul>
+      <div class="menu-foot">
+        {alt && <a href={alt} hreflang={other} lang={other} data-lang-switch={other}>{ui[other].lang.readThis}</a>}
+        <ThemeToggle lang={lang} />
+      </div>
+    </nav>
   </div>
   {
     alt && lang === 'en' && (
@@ -89,6 +111,26 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
       bar.hidden = true;
     });
   }
+
+  // Phones: the menu covers the page under the header.
+  const menu = document.querySelector<HTMLElement>('[data-menu]')!;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]')!;
+  const setMenu = (open: boolean) => {
+    menu.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = (open ? toggle.dataset.closeLabel : toggle.dataset.openLabel)!;
+    document.documentElement.classList.toggle('menu-open', open);
+  };
+  toggle.addEventListener('click', () => setMenu(menu.hidden));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+    setMenu(false);
+    toggle.focus();
+  });
+  // A link to this same page closes it; "Hiring?" takes its place; a wider window has no use for it.
+  menu.addEventListener('click', (e) => (e.target as Element).closest('a') && setMenu(false));
+  document.querySelector('[data-hire-toggle]')?.addEventListener('click', () => setMenu(false));
+  matchMedia('(min-width: 721px)').addEventListener('change', () => setMenu(false));
 </script>
 
 <style>
@@ -111,9 +153,14 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
   .top-actions {
     display: flex;
     align-items: center;
+    gap: clamp(12px, 1.6vw, 20px);
+  }
+  .settings {
+    display: flex;
+    align-items: center;
     gap: 4px;
   }
-  @media (min-width: 561px) {
+  @media (min-width: 721px) {
     .top-actions {
       position: relative;
     }
@@ -127,34 +174,116 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
   }
   .top ul {
     display: flex;
-    align-items: center;
-    gap: 4px;
+    gap: clamp(2px, 0.8vw, 12px);
     list-style: none;
     padding: 0;
   }
-  .top nav a {
+  .pages a {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: 999px;
-    font-family: var(--mono);
-    font-size: 0.8rem;
+    min-height: 44px;
+    padding: 0 8px;
+    font-weight: 600;
     text-decoration: none;
-    color: var(--ink-2);
-    transition:
-      color 150ms ease,
-      background-color 150ms ease;
+    color: var(--ink);
   }
-  .top nav a.nav-cta {
-    background: var(--ink);
-    color: var(--paper);
-    margin-left: 6px;
+  .pages a::after {
+    content: '';
+    position: absolute;
+    inset: auto 8px 7px;
+    height: 3px;
+    background: var(--pass);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 220ms var(--ease-out);
+  }
+  .pages a[aria-current]::after {
+    transform: none;
   }
   @media (hover: hover) {
-    .top nav a:not(.nav-cta):hover {
-      color: var(--ink);
-      background: var(--paper-2);
+    .pages a:hover::after {
+      transform: none;
+    }
+  }
+  .menu-btn {
+    display: none;
+  }
+  .menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: calc(100dvh - 65px);
+    overflow-y: auto;
+    background: var(--paper);
+  }
+  .menu[hidden] {
+    display: none;
+  }
+  .menu nav {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 32px;
+    min-height: 100%;
+    padding-block: 28px 32px;
+  }
+  .menu ul {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .menu li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 60px;
+    font-size: clamp(2.5rem, 13vw, 3.25rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .menu li a[aria-current] {
+    color: var(--pass);
+  }
+  .menu-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  .menu-foot > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    text-underline-offset: 4px;
+  }
+  .menu-foot :global(.theme-toggle) {
+    margin-left: auto;
+  }
+  :global(.menu-open) {
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .menu:not([hidden]) li {
+      animation: menu-in 360ms var(--ease-out) both;
+    }
+    .menu li:nth-child(2) {
+      animation-delay: 40ms !important;
+    }
+    .menu li:nth-child(3) {
+      animation-delay: 80ms !important;
+    }
+    .menu li:nth-child(4) {
+      animation-delay: 120ms !important;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
     }
   }
   /* December lights along the bottom edge (shown only with data-season="christmas"). */
@@ -265,19 +394,37 @@ const other: Lang = lang === 'de' ? 'en' : 'de';
     font-size: 0.85rem;
     cursor: pointer;
   }
-  .top-actions :global(.hire) {
-    margin-right: 8px;
-  }
-  /* Phones: no room for both, so "Hiring?" (which ends with every way to get in touch) takes the
-     Contact pill's place and its dark style. */
-  @media (max-width: 560px) {
-    .top nav {
+  /* Phones: "Hiring?" and the menu. */
+  @media (max-width: 720px) {
+    .pages,
+    .settings {
       display: none;
     }
-    .top-actions :global(.hire-btn) {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--paper);
+    .top-actions {
+      gap: 8px;
+    }
+    .menu-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  }
+  /* The smallest phones: the longer German labels still fit. */
+  @media (max-width: 350px) {
+    .top-actions {
+      gap: 6px;
+    }
+    .menu-btn {
+      padding: 0 11px;
     }
   }
 </style>

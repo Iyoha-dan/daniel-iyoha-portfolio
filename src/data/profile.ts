@@ -211,9 +211,68 @@ export const projects: Project[] = [
     shots: 'drewsvisualz',
   },
   {
+    slug: 'ojo-perfume',
+    accent: '#7a3b22',
+    stat: 'Ten products · 28 automated tests',
+    group: 'web',
+    kind: 'Concept · 3D online shop',
+    title: 'Òjò',
+    role: 'Designed and built it',
+    summary:
+      'A concept shop for a Lagos perfume brand I made up. Òjò is Yoruba for rain, so the homepage is a rainstorm: scroll, and the wind picks up, it pours over the bottle and the ground steams. Then comes a real shop flow, with ten products, a cart and a checkout.',
+    built: [
+      'A 3D rainstorm driven by scroll, with drops that merge and run down the glass',
+      'Ten products, each with its own page: five perfumes and five body sprays',
+      'A cart that remembers what is in it, delivery costs and a checkout, all in naira',
+      'Every product picture made from the site’s own 3D, with no AI images',
+    ],
+    checked: [
+      '28 Playwright tests, including buying from start to finish',
+      'Still pictures of the storm for visitors who ask for reduced motion, or whose browser has no 3D',
+      'The storm was tried and measured on an iPhone while I built it',
+    ],
+    scores: {
+      date: 'Dec 2026',
+      values: [
+        { label: 'Performance', value: 99 },
+        { label: 'Accessibility', value: 100 },
+        { label: 'Best practices', value: 100 },
+      ],
+    },
+    stack: ['Astro', 'WebGL', 'TypeScript', 'Playwright', 'Firebase Hosting'],
+    link: { href: 'https://ojo-perfume.web.app', label: 'ojo-perfume.web.app' },
+    shots: 'ojo-perfume',
+    note: 'A concept piece: Òjò is an invented brand. The checkout takes no money and sends no order.',
+  },
+  {
+    slug: 'tan-solar',
+    accent: '#16243c',
+    stat: '9 automated tests',
+    group: 'web',
+    kind: 'Concept · 3D scroll story',
+    title: 'Tàn',
+    role: 'Designed and built it',
+    summary:
+      'A concept site for a Lagos solar company I made up. It follows one street from 7:00 am to 8:30 pm: the panels charge, the grid goes, and one home stays lit, then the next. After the story, a calculator works out the inverter and battery a home would need.',
+    built: [
+      'One continuous camera move in Three.js, driven by scroll: over the roofs, down to the battery and into the living room',
+      'A clock and a count of lit homes that follow the story',
+      'A load calculator that suggests an inverter and battery, then carries them into the quote form',
+      'A sunrise loading screen, with a way past the 3D on slow connections',
+    ],
+    checked: [
+      '9 Playwright tests, including the whole day on desktop and phone',
+      'Reduced motion gets pictures and every line of the story, and never downloads the 3D',
+    ],
+    stack: ['Astro', 'Three.js', 'TypeScript', 'Playwright', 'Firebase Hosting'],
+    link: { href: 'https://tan-solar-lagos.web.app', label: 'tan-solar-lagos.web.app' },
+    shots: 'tan-solar',
+    note: 'A concept piece: Tàn is an invented company. The quote form sends nothing.',
+  },
+  {
     slug: 'lagos-in-3d',
     accent: '#1e5f69',
-    stat: 'Lighthouse 100 · 100 · 100 · 100',
+    stat: '20 automated tests',
     group: 'web',
     kind: 'Concept · 3D scroll story',
     title: 'Lagos in 3D',
@@ -227,14 +286,14 @@ export const projects: Project[] = [
       'Free (CC0) building and car models, packed down to 680 KB',
     ],
     checked: [
-      '13 Playwright tests, including the theme switch halfway down the route',
+      '20 Playwright tests, including the theme switch halfway down the route and a loading screen that never strands anyone',
       'A still version for browsers without 3D and for visitors who ask for reduced motion',
-      'Phones see a picture of the opening map first, so the page is quick before the 3D loads',
+      'The loading screen draws the route as the 3D really loads, and leaves once the whole map is ready, so the first scroll is smooth',
     ],
     scores: {
       date: 'Dec 2026',
       values: [
-        { label: 'Performance', value: 100 },
+        { label: 'Performance', value: 71 },
         { label: 'Accessibility', value: 100 },
         { label: 'Best practices', value: 100 },
         { label: 'SEO', value: 100 },
@@ -286,7 +345,7 @@ export type Testimonial = {
 };
 
 // Real quotes only, each from someone who has agreed to be named here.
-// The Testimonials section appears once this list has at least one entry.
+// The homepage quotes the highlight; the project's page has the whole quote.
 export const testimonials: Testimonial[] = [
   {
     quote:
@@ -309,20 +368,20 @@ export const experience = {
   context: 'Nigerian fintech startup building MoneyGuard, embedded cyber-fraud protection for banking customers.',
   groups: [
     {
-      label: 'QA & testing',
+      label: 'Testing',
       items: [
-        'Test lead on QA engagements across Wimika’s own products and client work: test plans, structured test cases and bug reports.',
-        'Verified end-to-end flows for the MoneyGuard consumer app ahead of app store release.',
-        'Supported end-to-end and security/abuse testing before the public launch.',
-        'Converting existing manual QA workflows into Playwright + TypeScript suites.',
+        'Test lead on Wimika’s own products and client work: test plans, test cases and bug reports.',
+        'Verified the MoneyGuard consumer app end to end ahead of its app store release.',
+        'Supported security and abuse testing before the public launch.',
+        'Converting manual QA workflows into Playwright and TypeScript suites.',
       ],
     },
     {
-      label: 'Web development',
+      label: 'Building',
       items: [
-        'Built the first Wimika/MoneyGuard website in React, Vite, Tailwind and shadcn/ui (10+ pages).',
-        'Rebuilt it as the current 20-page Astro site on Firebase Hosting, with forms wired to a Cloud Function.',
-        'Added build-time copy-compliance and WCAG contrast checks, so regulated wording and accessibility are tested on every build.',
+        'Built the first Wimika and MoneyGuard website in React, 10+ pages.',
+        'Rebuilt it as the current 20-page Astro site, with forms wired to a Cloud Function.',
+        'Added checks to every build, so regulated wording and contrast are tested before anything goes live.',
       ],
     },
     {
@@ -347,20 +406,20 @@ export const experience = {
 
 export const skills = [
   { label: 'Web development', items: ['Astro', 'React', 'Vite', 'TypeScript', 'Tailwind CSS', 'shadcn/ui', 'GSAP'] },
-  { label: 'Hosting & delivery', items: ['Firebase Hosting', 'Cloud Functions', 'Netlify', 'Responsive, accessible builds'] },
-  { label: 'Test automation', items: ['Playwright', 'TypeScript', 'GitHub'], note: 'In progress' },
-  { label: 'API testing', items: ['Postman', 'Request/response validation'] },
+  { label: 'Test automation', items: ['Playwright', 'TypeScript', 'GitHub'], note: 'in progress' },
   {
-    label: 'Manual & exploratory',
-    items: ['Test plans', 'Test case design', 'Cross-feature testing', 'PRD verification', 'Security/abuse testing'],
+    label: 'Manual and exploratory',
+    items: ['Test plans', 'test case design', 'cross-feature testing', 'PRD verification', 'security and abuse testing'],
   },
-  { label: 'Bug tracking', items: ['Azure DevOps', 'Structured bug logs'] },
+  { label: 'API testing', items: ['Postman', 'request and response validation'] },
+  { label: 'Hosting and delivery', items: ['Firebase Hosting', 'Cloud Functions', 'Netlify'] },
+  { label: 'Bug tracking', items: ['Azure DevOps', 'structured bug logs'] },
 ];
 
 export const education = [
-  { title: 'B.Sc. Software Engineering', detail: 'Babcock University · Second Class Upper', date: '2024' },
-  { title: 'QA School', detail: 'Playwright, Postman API testing, Scandium', date: 'Training' },
-  { title: 'National Youth Service Corps', detail: 'Completed', date: 'Mar 2026' },
+  { title: 'B.Sc. Software Engineering', detail: 'Babcock University, Second Class Upper, 2024' },
+  { title: 'QA School', detail: 'Playwright, Postman API testing, Scandium' },
+  { title: 'National Youth Service Corps', detail: 'Completed March 2026' },
 ];
 
 // The "Hiring?" menu in the header: for each kind of visitor, the shortest path to the proof that

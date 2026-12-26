@@ -1,10 +1,9 @@
 ---
-// "Bug hunt": a fake checkout with five planted bugs and 60 seconds to find them. Every part of
-// the checkout is clickable (and reachable by keyboard), so tapping things that are fine counts
-// as a miss, like real testing. The total bug is one Daniel logged for real on Linkhut (MKT-002).
-// When a game ends it fires "bughunt:over", which brings up the site feedback card.
+// "Bug hunt": a small shop that really works, with five bugs from a pool of twelve and 60 seconds to
+// report them (src/scripts/bug-hunt.ts plays it, src/data/bug-hunt.ts lists the bugs). Two of the
+// bugs come from ones Daniel logged on Linkhut (MKT-001 and MKT-002).
+// When a round ends it fires "bughunt:over", which brings up the site feedback card.
 import Feedback from './Feedback.astro';
-import BugBlaster from './BugBlaster.astro';
 import type { Lang } from '../i18n';
 
 interface Props {
@@ -12,633 +11,802 @@ interface Props {
 }
 const { lang = 'en' } = Astro.props;
 
-// The checkout itself stays English on every page (the typo bug only works in English); the game
-// around it speaks the page's language.
-type Spot = { id: string; bug?: { title: string; why: string } };
-const allBugs: Record<Lang, Record<string, Spot['bug']>> = {
-  en: {
-    delivery: { title: 'Delivery fee in dollars', why: 'A naira checkout charging delivery as $1,500.' },
-    total: {
-      title: 'Total ignores the quantity',
-      why: '3 × ₦12,500 + ₦1,500 delivery is ₦39,000, not ₦12,500. I logged this exact bug on Linkhut.',
-    },
-    phone: { title: 'Phone field accepts letters', why: '"08031ab4567" is not a phone number; the field should only take digits.' },
-    pay: { title: 'Typo on the main button', why: '"Procced" on the one button every customer reads.' },
-    coupon: { title: 'Coupon button sticks out of the card', why: 'A layout bug: it overflows the right edge.' },
-  },
-  de: {
-    delivery: { title: 'Liefergebühr in Dollar', why: 'Ein Checkout in Naira berechnet die Lieferung mit $1,500.' },
-    total: {
-      title: 'Summe ignoriert die Menge',
-      why: '3 × ₦12,500 + ₦1,500 Lieferung sind ₦39,000, nicht ₦12,500. Genau diesen Bug habe ich bei Linkhut gemeldet.',
-    },
-    phone: { title: 'Telefonfeld nimmt Buchstaben an', why: '„08031ab4567“ ist keine Telefonnummer; das Feld sollte nur Ziffern annehmen.' },
-    pay: { title: 'Tippfehler auf dem Hauptbutton', why: '„Procced“ auf dem einen Button, den jeder Kunde liest.' },
-    coupon: { title: 'Gutschein-Button ragt aus der Karte', why: 'Ein Layout-Bug: Er ragt über den rechten Rand hinaus.' },
-  },
-};
-const bugs = allBugs[lang];
-const bugCount = Object.keys(bugs).length;
-const text = {
+// The shop itself stays English on every page (the typo only works in English); the game around it
+// speaks the page's language.
+const t = {
   en: {
     title: 'Bug hunt',
-    lede: `This checkout has ${bugCount} bugs. You have 60 seconds. Tap anything that looks wrong; tapping things that are fine counts as a miss.`,
-    found: 'found',
-    misses: 'misses',
-    ready: 'Tap anything in the checkout to start the clock.',
-    running: 'Clock is running. Find them all.',
-    fine: 'That one works fine. Keep looking.',
-    again: 'Play again',
+    lede: 'This shop has five bugs. Two are easy to see. Three only show up when you use it. You have 60 seconds.',
+    rules: [
+      ['Use it like a customer.', 'Change the quantity, try the coupon, pay.'],
+      ['Report what’s wrong.', 'Press Report a bug, then tap the part.'],
+      ['Be sure.', 'Real bugs get fixed on the spot. A wrong report costs 5 seconds.'],
+    ],
+    device: 'A shop to test',
+    found: 'bugs found',
+    seconds: 'seconds left',
     real: 'See bugs I found for real',
-    device: 'A checkout page to test',
-    best: 'Your best: {f}/{t} in {s}s',
-    bugFound: 'Bug found: {b}. {f} of {t}.',
-    missed: 'Missed: ',
-    allFound: 'All {t} in {s}s{m}. You\u2019d make a good tester.',
-    withMisses: ' with {n} misses',
-    withMiss: ' with 1 miss',
-    noMisses: ', no misses',
-    some: 'You found {f} of {t}{late}. Finding the rest is my job.',
-    late: ' before the clock ran out',
-    everyBug: 'Every bug found.',
-    timeUp: 'Time\u2019s up.',
+    again: 'Play again with new bugs',
+    points: 'points',
   },
   de: {
     title: 'Bug-Jagd',
-    lede: `Dieser Checkout hat ${bugCount} Bugs. Sie haben 60 Sekunden. Tippen Sie auf alles, was falsch aussieht; wer auf etwas tippt, das funktioniert, kassiert einen Fehlversuch.`,
-    found: 'gefunden',
-    misses: 'Fehlversuche',
-    ready: 'Tippen Sie auf etwas im Checkout, um die Uhr zu starten.',
-    running: 'Die Uhr läuft. Finden Sie alle.',
-    fine: 'Das funktioniert. Weitersuchen.',
-    again: 'Nochmal spielen',
+    lede: 'Dieser Shop hat fünf Bugs. Zwei sieht man sofort. Drei zeigen sich erst, wenn man ihn benutzt. Sie haben 60 Sekunden.',
+    rules: [
+      ['Benutzen Sie ihn wie ein Kunde.', 'Menge ändern, Gutschein testen, bezahlen.'],
+      ['Melden Sie, was nicht stimmt.', 'Auf „Bug melden“ tippen, dann auf die Stelle.'],
+      ['Seien Sie sicher.', 'Echte Bugs werden sofort behoben. Eine falsche Meldung kostet 5 Sekunden.'],
+    ],
+    device: 'Ein Shop zum Testen',
+    found: 'Bugs gefunden',
+    seconds: 'Sekunden übrig',
     real: 'Bugs, die ich wirklich gefunden habe (EN)',
-    device: 'Ein Checkout zum Testen',
-    best: 'Ihr Rekord: {f}/{t} in {s} s',
-    bugFound: 'Bug gefunden: {b}. {f} von {t}.',
-    missed: 'Übersehen: ',
-    allFound: 'Alle {t} in {s} s{m}. Sie wären ein guter Tester.',
-    withMisses: ' mit {n} Fehlversuchen',
-    withMiss: ' mit 1 Fehlversuch',
-    noMisses: ', ohne Fehlversuch',
-    some: 'Sie haben {f} von {t} gefunden{late}. Den Rest zu finden ist mein Job.',
-    late: ', bevor die Zeit ablief',
-    everyBug: 'Alle Bugs gefunden.',
-    timeUp: 'Zeit abgelaufen.',
+    again: 'Nochmal mit neuen Bugs',
+    points: 'Punkte',
   },
 }[lang];
+// What the script says while you play.
+const text = {
+  en: {
+    ready: 'Tap the shop to start the clock.',
+    left: '{n} bugs left.',
+    oneLeft: '1 bug left.',
+    report: 'Report a bug',
+    cancel: 'Cancel',
+    armed: 'Now tap the part that’s wrong.',
+    fixedOne: '{b}: fixed.',
+    fine: '{p}: that works. −5 seconds.',
+    hint: 'Hint:',
+    tenLeft: '10 seconds left.',
+    best: 'Your best: {n}',
+    shipped: 'Ready to ship',
+    shippedOne: 'Shipped with 1 bug',
+    shippedMany: 'Shipped with {n} bugs',
+    fixed: '{f} of {t} fixed',
+    fixedAll: '{f} of {t} fixed with {s}s left',
+    noWrong: ', no wrong reports',
+    oneWrong: ', 1 wrong report',
+    manyWrong: ', {n} wrong reports',
+    tagFixed: 'Fixed',
+    tagMissed: 'Missed',
+  },
+  de: {
+    ready: 'Tippen Sie auf den Shop, dann läuft die Uhr.',
+    left: 'Noch {n} Bugs.',
+    oneLeft: 'Noch 1 Bug.',
+    report: 'Bug melden',
+    cancel: 'Abbrechen',
+    armed: 'Tippen Sie jetzt auf die falsche Stelle.',
+    fixedOne: '{b}: behoben.',
+    fine: '{p}: funktioniert. −5 Sekunden.',
+    hint: 'Tipp:',
+    tenLeft: 'Noch 10 Sekunden.',
+    best: 'Ihr Rekord: {n}',
+    shipped: 'Bereit für den Launch',
+    shippedOne: 'Mit 1 Bug live gegangen',
+    shippedMany: 'Mit {n} Bugs live gegangen',
+    fixed: '{f} von {t} behoben',
+    fixedAll: '{f} von {t} behoben, {s} s übrig',
+    noWrong: ', keine falsche Meldung',
+    oneWrong: ', 1 falsche Meldung',
+    manyWrong: ', {n} falsche Meldungen',
+    tagFixed: 'Behoben',
+    tagMissed: 'Übersehen',
+  },
+}[lang];
+const parts = {
+  en: { brand: 'Shop name', secure: 'Secure checkout', photo: 'Photo', name: 'Product name', price: 'Price', stock: 'Stock', qty: 'Quantity', coupon: 'Coupon', subtotal: 'Subtotal', discount: 'Discount', delivery: 'Delivery', total: 'Total', phone: 'Phone field', pay: 'Pay button' },
+  de: { brand: 'Shop-Name', secure: 'Secure checkout', photo: 'Foto', name: 'Produktname', price: 'Preis', stock: 'Bestand', qty: 'Menge', coupon: 'Gutschein', subtotal: 'Zwischensumme', discount: 'Rabatt', delivery: 'Lieferung', total: 'Summe', phone: 'Telefonfeld', pay: 'Bezahl-Button' },
+}[lang];
+const sums = [
+  ['subtotal', 'Subtotal', '₦12,500'],
+  ['discount', 'Discount', '₦0'],
+  ['delivery', 'Delivery', '₦1,500'],
+  ['total', 'Total', '₦14,000'],
+];
 ---
 
-<section id="bug-hunt" class="hunt wrap section-rule" aria-labelledby="hunt-title" data-hunt>
-  <div class="hunt-intro">
-    <h2 id="hunt-title">{text.title}</h2>
-    <p class="hunt-lede">{text.lede}</p>
-
-    <div class="scoreboard" aria-live="polite">
-      <p class="score"><span data-found>0</span>/{bugCount} <span class="score-label">{text.found}</span></p>
-      <p class="clock"><span data-time>60</span>s</p>
-      <p class="misses"><span data-misses>0</span> <span class="score-label">{text.misses}</span></p>
-    </div>
-    <p class="hunt-status" data-status>{text.ready}</p>
+<section id="bug-hunt" class="hunt wrap gap-top" aria-labelledby="hunt-title" data-hunt data-state="ready" data-lang={lang} data-text={JSON.stringify(text)} data-parts={JSON.stringify(parts)}>
+  <div class="intro">
+    <h2 id="hunt-title" class="big">{t.title}</h2>
+    <p class="lede-lg">{t.lede}</p>
+    <ul class="rules">
+      {
+        t.rules.map(([what, how]) => (
+          <li>
+            <b>{what}</b> {how}
+          </li>
+        ))
+      }
+    </ul>
     <p class="best" data-best hidden></p>
   </div>
 
-  <div class="hunt-results">
-    <ol class="found-list" data-found-list></ol>
+  <div class="feedback"><Feedback lang={lang} /></div>
 
-    <div class="hunt-end" data-end hidden>
-      <p class="end-line" data-end-line></p>
-      <div class="end-actions">
-        <button type="button" class="btn btn-solid" data-again>{text.again}</button>
-        <a class="visit" href="/work/linkhut">{text.real} <span aria-hidden="true">→</span></a>
-      </div>
+  <div class="device" role="group" aria-label={t.device} data-device>
+    <div class="bar">
+      <p class="clock" data-clock><span data-time>60</span><span aria-hidden="true">s</span><span class="sr-only"> {t.seconds}</span></p>
+      <p class="count">
+        <span class="dots" aria-hidden="true">{[1, 2, 3, 4, 5].map(() => <i data-dot />)}</span>
+        <span><span data-found>0</span>/5</span><span class="sr-only"> {t.found}</span>
+      </p>
     </div>
 
-    <Feedback lang={lang} />
-  </div>
-
-  <div class="hunt-arcade">
-    <BugBlaster lang={lang} />
-  </div>
-
-  <div class="device" aria-label={text.device} role="group" lang="en">
-    <div class="shop" data-board>
+    <div class="shop" data-shop lang="en">
       <div class="shop-bar">
-        <button type="button" class="spot" data-spot="brand"><span class="shop-brand">Kapa Store</span></button>
-        <button type="button" class="spot" data-spot="secure"><span class="secure">Secure checkout</span></button>
+        <div class="spot" data-spot="brand"><div data-part><b class="brand">Kapa Store</b></div><button type="button" class="hit" data-hit hidden></button></div>
+        <div class="spot secure" data-spot="secure"><div data-part>Secure checkout</div><button type="button" class="hit" data-hit hidden></button></div>
+        <button type="button" class="reload" data-reload aria-label="Reload the shop" title="Reload the shop">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11A8 8 0 1 0 18 17" /><path d="M20 4v7h-7" /></svg>
+        </button>
       </div>
 
       <div class="item">
-        <button type="button" class="spot item-image" data-spot="image"><span class="tote" aria-hidden="true"></span><span class="sr-only">Product photo</span></button>
+        <div class="spot photo" data-spot="photo">
+          <div data-part>
+            <svg data-photo-ok width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="Ankara tote bag">
+              <rect width="84" height="84" rx="14" fill="#f1eefb" />
+              <path d="M30 34V24a12 12 0 0 1 24 0v10" fill="none" stroke="#7c2d12" stroke-width="4" stroke-linecap="round" />
+              <path d="M17 32h50l-4 39a4 4 0 0 1-4 3.5H25a4 4 0 0 1-4-3.500Z" fill="#1e3a8a" />
+              <circle cx="31" cy="47" r="7" fill="#f59e0b" /><circle cx="31" cy="47" r="3" fill="#1e3a8a" />
+              <circle cx="52" cy="57" r="8" fill="#dc2626" /><circle cx="52" cy="57" r="3.500" fill="#fde68a" />
+              <path d="M44 40l6-5 6 5-6 5ZM25 62l6-5 6 5-6 5Z" fill="#16a34a" />
+            </svg>
+            <div class="broken" data-photo-broken role="img" aria-label="Photo missing" hidden>
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h11l5 5v11H2Z" fill="#fff" stroke="#6b6880" stroke-width="1.500" /><path d="M3 15l5-6 3 3-2 2 4 3" fill="none" stroke="#16a34a" stroke-width="1.800" /><path d="M18 9l-8 9" stroke="#b3261e" stroke-width="1.800" /></svg>
+            </div>
+          </div>
+          <button type="button" class="hit" data-hit hidden></button>
+        </div>
         <div class="item-text">
-          <button type="button" class="spot" data-spot="title"><span class="item-title">Ankara tote bag</span></button>
-          <button type="button" class="spot" data-spot="price"><span class="item-price">₦12,500 each</span></button>
-          <button type="button" class="spot" data-spot="qty"><span class="qty">Qty <b>3</b></span></button>
+          <div class="spot" data-spot="name"><div data-part><b class="item-name">Ankara tote bag</b></div><button type="button" class="hit" data-hit hidden></button></div>
+          <div class="spot" data-spot="price" data-says><div data-part class="soft" data-says-this>₦12,500 each</div><button type="button" class="hit" data-hit hidden></button></div>
+          <div class="spot" data-spot="stock" data-says><div data-part class="left" data-says-this data-stock>5 left</div><button type="button" class="hit" data-hit hidden></button></div>
         </div>
       </div>
 
-      <dl class="sums">
-        <div>
-          <dt>Subtotal</dt>
-          <dd><button type="button" class="spot" data-spot="subtotal">₦37,500</button></dd>
+      <div class="line">
+        <span class="soft">Quantity</span>
+        <div class="spot" data-spot="qty" data-says>
+          <div data-part class="stepper">
+            <button type="button" data-minus aria-label="One fewer">−</button>
+            <span data-says-this data-qty aria-live="polite">1</span>
+            <button type="button" data-plus aria-label="One more">+</button>
+          </div>
+          <button type="button" class="hit" data-hit hidden></button>
         </div>
-        <div>
-          <dt>Delivery</dt>
-          <dd><button type="button" class="spot" data-spot="delivery">$1,500</button></dd>
-        </div>
-        <div class="sum-total">
-          <dt>Total</dt>
-          <dd><button type="button" class="spot" data-spot="total">₦12,500</button></dd>
-        </div>
-      </dl>
-
-      <div class="field">
-        <span class="field-label">Phone number</span>
-        <button type="button" class="spot field-box" data-spot="phone">08031ab4567</button>
       </div>
 
-      <div class="coupon-row">
-        <span class="field-label">Have a coupon?</span>
-        <button type="button" class="spot coupon" data-spot="coupon">Apply coupon</button>
+      <div class="line">
+        <span class="soft">Coupon <b>KAPA10</b>, 10% off</span>
+        <div class="spot" data-spot="coupon" data-says>
+          <div data-part><button type="button" class="apply" data-apply data-says-this>Apply</button></div>
+          <button type="button" class="hit" data-hit hidden></button>
+        </div>
       </div>
 
-      <button type="button" class="spot pay" data-spot="pay">Procced to payment</button>
+      <div class="sums">
+        {
+          sums.map(([id, label, value]) => (
+            <div class:list={['spot', 'sum', { 'sum-total': id === 'total' }]} data-spot={id} data-says>
+              <div data-part>
+                <span class="soft">{label}</span>
+                <span data-says-this {...{ [`data-${id}`]: '' }}>{value}</span>
+              </div>
+              <button type="button" class="hit" data-hit hidden />
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="line">
+        <label class="soft" for="hunt-phone">Phone</label>
+        <div class="spot phone" data-spot="phone">
+          <div data-part><input id="hunt-phone" type="text" autocomplete="off" spellcheck="false" value="08012345678" data-phone /></div>
+          <button type="button" class="hit" data-hit hidden></button>
+        </div>
+      </div>
+
+      <div class="checkout">
+        <p class="message" role="status" data-message></p>
+        <div class="spot" data-spot="pay" data-says>
+          <div data-part><button type="button" class="pay" data-pay data-says-this>Proceed to payment</button></div>
+          <button type="button" class="hit" data-hit hidden></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="report" data-report hidden>
+      <div class="report-top">
+        <h3 tabindex="-1" data-verdict></h3>
+        <p class="points"><span data-score></span><span class="sr-only"> {t.points}</span></p>
+      </div>
+      <p class="detail" data-detail></p>
+      <ul class="rows" data-rows></ul>
+      <a class="arrow-link" href="/work/linkhut">{t.real} <span aria-hidden="true">→</span></a>
+    </div>
+
+    <div class="controls" data-controls>
+      <p class="status" role="status" data-status>{text.ready}</p>
+      <button type="button" class="big-btn" data-arm>{text.report}</button>
+    </div>
+    <div class="controls" data-again-row hidden>
+      <button type="button" class="big-btn" data-again>{t.again}</button>
     </div>
   </div>
 </section>
 
-<script define:vars={{ bugs, text }}>
-  // Plain script: the game is small and needs no library.
-  const root = document.querySelector('[data-hunt]');
-  if (root) {
-    const total = Object.keys(bugs).length;
-    const $ = (sel) => root.querySelector(sel);
-    const spots = [...root.querySelectorAll('[data-spot]')];
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let state = 'ready'; // ready → playing → over
-    let found = new Set();
-    let misses = 0;
-    let timeLeft = 60;
-    let timer;
-
-    const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
-    const loadBest = () => {
-      try {
-        return JSON.parse(localStorage.getItem('bug-hunt-best') || 'null');
-      } catch {
-        return null;
-      }
-    };
-    const showBest = () => {
-      const best = loadBest();
-      const el = $('[data-best]');
-      if (!best) return;
-      el.hidden = false;
-      el.textContent = fill(text.best, { f: best.found, t: total, s: best.time });
-    };
-
-    const render = () => {
-      $('[data-found]').textContent = found.size;
-      $('[data-time]').textContent = timeLeft;
-      $('[data-misses]').textContent = misses;
-    };
-
-    const start = () => {
-      state = 'playing';
-      root.classList.add('is-playing');
-      $('[data-status]').textContent = text.running;
-      timer = setInterval(() => {
-        timeLeft -= 1;
-        render();
-        if (timeLeft <= 0) finish();
-      }, 1000);
-    };
-
-    const addFound = (id) => {
-      const bug = bugs[id];
-      const li = document.createElement('li');
-      li.className = 'is-found';
-      li.innerHTML = '<strong></strong><span></span>';
-      li.querySelector('strong').textContent = bug.title;
-      li.querySelector('span').textContent = bug.why;
-      $('[data-found-list]').append(li);
-    };
-
-    const finish = () => {
-      clearInterval(timer);
-      state = 'over';
-      root.classList.remove('is-playing');
-      root.classList.add('is-over');
-      const time = 60 - timeLeft;
-      // Show what was missed, so every game ends with all five explained.
-      for (const id of Object.keys(bugs)) {
-        if (found.has(id)) continue;
-        root.querySelector(`[data-spot="${id}"]`).classList.add('is-missed');
-        const li = document.createElement('li');
-        li.className = 'is-missed';
-        li.innerHTML = '<strong></strong><span></span>';
-        li.querySelector('strong').textContent = text.missed + bugs[id].title;
-        li.querySelector('span').textContent = bugs[id].why;
-        $('[data-found-list]').append(li);
-      }
-      const missText = misses === 0 ? text.noMisses : misses === 1 ? text.withMiss : fill(text.withMisses, { n: misses });
-      const line =
-        found.size === total
-          ? fill(text.allFound, { t: total, s: time, m: missText })
-          : fill(text.some, { f: found.size, t: total, late: timeLeft <= 0 ? text.late : '' });
-      $('[data-end-line]').textContent = line;
-      $('[data-status]').textContent = found.size === total ? text.everyBug : text.timeUp;
-      $('[data-end]').hidden = false;
-      const best = loadBest();
-      if (!best || found.size > best.found || (found.size === best.found && time < best.time)) {
-        try {
-          localStorage.setItem('bug-hunt-best', JSON.stringify({ found: found.size, time }));
-        } catch {}
-      }
-      showBest();
-      root.dispatchEvent(new CustomEvent('bughunt:over', { bubbles: true }));
-    };
-
-    const reset = () => {
-      clearInterval(timer);
-      state = 'ready';
-      found = new Set();
-      misses = 0;
-      timeLeft = 60;
-      root.classList.remove('is-playing', 'is-over');
-      spots.forEach((s) => s.classList.remove('is-found', 'is-missed', 'is-wrong'));
-      $('[data-found-list]').replaceChildren();
-      $('[data-end]').hidden = true;
-      $('[data-status]').textContent = text.ready;
-      render();
-    };
-
-    spots.forEach((spot) => {
-      spot.addEventListener('click', () => {
-        if (state === 'over') return;
-        if (state === 'ready') start();
-        const id = spot.dataset.spot;
-        if (bugs[id]) {
-          if (found.has(id)) return;
-          found.add(id);
-          spot.classList.add('is-found');
-          addFound(id);
-          $('[data-status]').textContent = fill(text.bugFound, { b: bugs[id].title, f: found.size, t: total });
-          render();
-          if (found.size === total) finish();
-        } else {
-          misses += 1;
-          $('[data-status]').textContent = text.fine;
-          spot.classList.remove('is-wrong');
-          if (!reduced.matches) void spot.offsetWidth;
-          spot.classList.add('is-wrong');
-          render();
-        }
-      });
-    });
-    $('[data-again]').addEventListener('click', () => {
-      reset();
-      spots[0].focus();
-    });
-    showBest();
-  }
+<script>
+  import '../scripts/bug-hunt';
 </script>
 
 <style>
   .hunt {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1fr) 400px;
     grid-template-areas:
       'intro device'
-      'arcade device'
-      'results device';
-    grid-template-rows: auto auto 1fr;
-    gap: 0 clamp(32px, 5vw, 72px);
+      'feedback device';
+    grid-template-rows: auto 1fr;
+    gap: 0 clamp(32px, 6vw, 88px);
     align-items: start;
-    padding-block: clamp(56px, 7vw, 96px);
   }
-  .hunt h2 {
-    font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
-    font-weight: 720;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
+  .intro {
+    grid-area: intro;
+    max-width: 580px;
   }
-  .hunt-lede {
-    margin-top: 12px;
-    max-width: 52ch;
-    font-size: clamp(1rem, 0.96rem + 0.25vw, 1.15rem);
-    color: var(--ink-2);
+  .feedback {
+    grid-area: feedback;
+    max-width: 580px;
   }
-
-  /* Scoreboard: reads like a test run */
-  .scoreboard {
-    display: flex;
-    gap: 10px;
-    margin-top: 28px;
-  }
-  .scoreboard p {
-    padding: 12px 16px;
-    border-radius: 12px;
-    background: var(--term);
-    color: var(--term-text);
-    font-family: var(--mono);
-    font-size: 1.4rem;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-  .score {
-    color: var(--term-pass) !important;
-  }
-  .score-label {
-    font-size: 0.75rem;
-    color: var(--term-dim);
-  }
-  .hunt-status {
-    margin-top: 14px;
-    min-height: 1.6em;
-    color: var(--ink-2);
-  }
-  .best {
-    margin-top: 4px;
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    color: var(--ink-3);
-  }
-  .found-list {
-    display: grid;
-    gap: 10px;
-    margin-top: 18px;
-    padding: 0;
-    list-style: none;
-  }
-  .found-list :global(li) {
-    display: grid;
-    gap: 2px;
-    padding: 12px 14px 12px 40px;
-    border-radius: 10px;
-    position: relative;
-    font-size: 0.92rem;
-    color: var(--ink-2);
-  }
-  .found-list :global(li strong) {
-    color: var(--ink);
-  }
-  .found-list :global(li::before) {
-    position: absolute;
-    left: 14px;
-    top: 12px;
-    font-family: var(--mono);
-    font-weight: 700;
-  }
-  .found-list :global(li.is-found) {
-    background: var(--pass-tint);
-  }
-  .found-list :global(li.is-found::before) {
-    content: '✓';
-    color: var(--pass);
-  }
-  .found-list :global(li.is-missed) {
-    background: var(--paper-2);
-  }
-  .found-list :global(li.is-missed::before) {
-    content: '✗';
-    color: #c2410c;
-  }
-  .hunt-end {
+  .lede-lg {
     margin-top: 20px;
   }
-  .end-line {
-    font-size: 1.15rem;
-    font-weight: 650;
+  .rules {
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line-strong);
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    color: var(--ink-2);
   }
-  .end-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 24px;
-    margin-top: 14px;
+  .rules li {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    text-wrap: pretty;
   }
-  .end-actions .visit {
-    margin-top: 0;
+  .rules b {
+    color: var(--ink);
+  }
+  .best {
+    margin-top: 18px;
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    color: var(--ink-2);
   }
 
-  /* The checkout under test: someone else's app, so its own look */
-  .hunt-intro {
-    grid-area: intro;
-  }
-  .hunt-results {
-    grid-area: results;
-  }
-  .hunt-arcade {
-    grid-area: arcade;
-  }
+  /* The device: clock on top, the shop, the Report button under it. */
   .device {
     grid-area: device;
-    justify-self: center;
-    width: min(380px, 100%);
+    display: flex;
+    flex-direction: column;
     padding: 10px;
-    border-radius: 34px;
+    border-radius: 32px;
     background: var(--term);
-    box-shadow: 0 30px 60px -30px rgb(20 20 18 / 0.5);
+    color: var(--term-text);
+    box-shadow: 0 0 0 1px var(--edge);
+    scroll-margin-top: 76px;
+  }
+  .device [hidden] {
+    display: none;
+  }
+  .device button {
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px 12px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .clock {
+    font-size: 1.625rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .clock [aria-hidden] {
+    font-size: 1rem;
+    color: var(--term-dim);
+  }
+  .clock.is-low {
+    color: #ffb4a8;
+  }
+  .count,
+  .dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .count {
+    gap: 12px;
+    font-size: 0.95rem;
+  }
+  .dots i {
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--term-dim);
+    border-radius: 50%;
+  }
+  .dots .is-on {
+    border-color: var(--term-pass);
+    background: var(--term-pass);
+  }
+  .controls {
+    padding: 12px 6px 6px;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .device .big-btn {
+    width: 100%;
+    min-height: 52px;
+    border: 2px solid var(--term-pass);
+    border-radius: 18px;
+    background: var(--term-pass);
+    color: #151513;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    transition: transform 160ms var(--ease-out);
+  }
+  .device .big-btn:active {
+    transform: scale(0.98);
+  }
+  .hunt[data-armed] [data-arm] {
+    border-color: var(--term-dim);
+    background: transparent;
+    color: var(--term-text);
+  }
+  .big-btn:focus-visible {
+    outline: 3px solid var(--term-text);
+    outline-offset: 2px;
+  }
+
+  /* The shop under test: someone else's site, so it has its own look and stays light. */
+  .shop,
+  .report {
+    box-sizing: border-box;
+    min-height: 532px;
+    border-radius: 22px;
   }
   .shop {
-    display: grid;
-    gap: 16px;
-    padding: 20px 18px 22px;
-    border-radius: 26px;
-    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 8px 18px 16px;
+    background: #fff;
     color: #1d1b2e;
     font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    font-size: 0.95rem;
-    overflow: visible;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    color-scheme: light;
+  }
+  .shop button:focus-visible,
+  .shop input:focus-visible {
+    outline: 3px solid #6d28d9;
+    outline-offset: 2px;
+  }
+  .soft {
+    color: #4b4864;
+  }
+  .soft b {
+    color: #1d1b2e;
   }
   .spot {
-    display: inline-block;
-    margin: 0;
-    padding: 2px 4px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    outline-offset: 2px;
-    transition:
-      background-color 150ms ease,
-      box-shadow 150ms ease;
+    position: relative;
+    border-radius: 8px;
   }
-  @media (hover: hover) and (pointer: fine) {
-    .spot:hover {
-      background: rgb(109 40 217 / 0.08);
+  .hit {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    padding: 0;
+    border: 2px dashed #6d28d9;
+    border-radius: 10px;
+    background: rgb(109 40 217 / 0.07);
+  }
+  [data-spot='pay'] .hit {
+    inset: -4px;
+    border-radius: 17px;
+  }
+  @media (hover: hover) {
+    .hit:hover {
+      background: rgb(109 40 217 / 0.2);
     }
   }
-  .spot:focus-visible {
-    outline: 2px solid #6d28d9;
+  .spot.is-just {
+    animation: mended 1100ms var(--ease-out);
   }
-  /* Outline only, so marked parts keep their own colours (the pay button stays readable). */
-  .spot.is-found {
-    box-shadow: 0 0 0 3px var(--pass);
-  }
-  .spot.is-missed {
-    box-shadow: 0 0 0 3px #c2410c;
-  }
-  .spot.is-wrong {
-    animation: nope 320ms ease;
-  }
-  @keyframes nope {
-    25% {
-      transform: translateX(-4px);
+  @keyframes mended {
+    0% {
+      box-shadow: 0 0 0 0 #15744a;
     }
-    75% {
-      transform: translateX(4px);
+    30% {
+      box-shadow: 0 0 0 5px #15744a;
+    }
+    100% {
+      box-shadow: 0 0 0 3px rgb(21 116 74 / 0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .spot.is-wrong {
+    .spot.is-just {
       animation: none;
     }
+    .device .big-btn {
+      transition: none;
+    }
   }
-
-  .shop-bar {
+  .shop-bar,
+  .line,
+  .item {
     display: flex;
-    justify-content: space-between;
     align-items: center;
   }
-  .shop-brand {
+  .shop-bar {
+    gap: 12px;
+  }
+  .shop-bar .spot {
+    padding: 3px 4px;
+  }
+  .brand {
+    font-size: 1.0625rem;
     font-weight: 800;
     color: #6d28d9;
   }
   .secure {
-    font-size: 0.78rem;
+    margin-left: auto;
+    font-size: 0.8125rem;
+    color: #4b4864;
+  }
+  /* Bug: too pale to read. */
+  .secure.is-pale {
+    color: #e6e3ee;
+  }
+  .reload {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 -12px 0 -8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #4b4864;
   }
   .item {
-    display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
     gap: 14px;
-    align-items: center;
   }
-  .item-image {
-    padding: 0;
+  .photo {
+    flex: none;
     width: 84px;
     height: 84px;
   }
-  .tote {
+  .photo svg {
     display: block;
+  }
+  .broken {
+    box-sizing: border-box;
     width: 84px;
     height: 84px;
-    border-radius: 14px;
-    background:
-      radial-gradient(circle at 30% 30%, #f59e0b 0 14%, transparent 15%),
-      radial-gradient(circle at 70% 60%, #16a34a 0 16%, transparent 17%),
-      radial-gradient(circle at 40% 80%, #dc2626 0 12%, transparent 13%),
-      #1e3a8a;
+    padding: 7px;
+    border: 1px solid #bdb8d1;
+    border-radius: 4px;
   }
   .item-text {
     display: grid;
     justify-items: start;
     gap: 2px;
   }
-  .item-title {
-    font-weight: 700;
-    font-size: 1.05rem;
+  .item-text .spot {
+    padding: 3px 5px;
   }
-  .item-price {
-    color: #4b4864;
+  .item-name {
+    font-size: 1.0625rem;
   }
-  .qty b {
-    padding: 2px 10px;
-    margin-left: 6px;
-    border-radius: 8px;
-    background: #f1eefb;
+  .left {
+    font-weight: 600;
+    color: #9a3412;
   }
-  .sums {
-    display: grid;
-    gap: 6px;
-    margin: 0;
-    padding: 12px 0;
-    border-block: 1px solid #ece9f5;
-  }
-  .sums div {
-    display: flex;
+  .line {
     justify-content: space-between;
+    gap: 14px;
+  }
+  .stepper {
+    display: flex;
     align-items: center;
-  }
-  .sums dt {
-    color: #4b4864;
-  }
-  .sums dd {
-    margin: 0;
-  }
-  .sum-total {
-    font-weight: 800;
-    font-size: 1.1rem;
-  }
-  .sum-total dt {
-    color: #1d1b2e;
-  }
-  .field {
-    display: grid;
-    gap: 6px;
-  }
-  .field-label {
-    font-size: 0.8rem;
-    color: #4b4864;
-  }
-  .field-box {
-    padding: 10px 12px;
     border: 1px solid #d6d1ea;
-    border-radius: 10px;
+    border-radius: 12px;
     font-variant-numeric: tabular-nums;
   }
-  .coupon-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  /* Bug: pushed past the card's right edge. */
-  .coupon {
-    margin-right: -34px;
-    padding: 8px 12px;
-    border: 1px solid #6d28d9;
-    border-radius: 999px;
-    color: #6d28d9;
-    font-size: 0.85rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .pay {
-    width: 100%;
-    padding: 14px;
-    border-radius: 14px;
-    background: #6d28d9;
-    color: #ffffff;
+  .stepper span {
+    min-width: 30px;
     font-weight: 700;
     text-align: center;
   }
-  @media (hover: hover) and (pointer: fine) {
-    .pay:hover {
+  .device .stepper button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1.375rem;
+    line-height: 1;
+  }
+  .device .stepper button[aria-disabled='true'] {
+    color: #a5a2b8;
+    cursor: default;
+  }
+  .device .apply {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid #6d28d9;
+    border-radius: 999px;
+    background: #fff;
+    color: #6d28d9;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .device .apply[aria-disabled='true'] {
+    border-color: #d6d1ea;
+    color: #4b4864;
+    cursor: default;
+  }
+  /* Bug: pushed past the card's edge. */
+  .is-out {
+    margin-right: -34px;
+  }
+  .sums {
+    display: grid;
+    gap: 2px;
+    padding: 7px 0;
+    border-block: 1px solid #ece9f5;
+  }
+  .sum {
+    margin: 0 -6px;
+    padding: 0 6px;
+  }
+  .sum > [data-part] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 30px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sum-total,
+  .sum-total .soft {
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: #1d1b2e;
+  }
+  .phone {
+    flex: 1;
+    max-width: 200px;
+  }
+  .phone input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid #d6d1ea;
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .checkout {
+    display: grid;
+    gap: 6px;
+    margin-top: auto;
+  }
+  .message {
+    min-height: 1.3em;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    color: #b3261e;
+  }
+  .message.is-good {
+    color: #15744a;
+  }
+  .device .pay {
+    width: 100%;
+    min-height: 50px;
+    border: 0;
+    border-radius: 14px;
+    background: #6d28d9;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  @media (hover: hover) {
+    .device .pay:hover {
       background: #5b21b6;
     }
   }
 
-  /* Phones: rules and clock, then the checkout, then what you found. */
-  @media (max-width: 860px) {
+  /* The end of a round: a short test report in the shop's place. */
+  .report {
+    display: flex;
+    flex-direction: column;
+    /* the status line's height too, so the device keeps its size */
+    min-height: 618px;
+    padding: 20px 18px 14px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .report-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .report h3 {
+    font-size: 1.625rem;
+    font-weight: 750;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    color: var(--fail);
+    text-wrap: balance;
+  }
+  .report h3:focus {
+    outline: none;
+  }
+  .hunt.is-won h3 {
+    color: var(--pass);
+  }
+  .points {
+    font-family: var(--mono);
+    font-size: 2.125rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail {
+    margin-top: 10px;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  .rows {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rows :global(li) {
+    display: grid;
+    grid-template-columns: 1.3em minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .rows :global(li::before) {
+    content: '✓';
+    font-family: var(--mono);
+    font-weight: 500;
+    color: var(--pass);
+  }
+  .rows :global(li.is-missed::before) {
+    content: '✗';
+    color: var(--fail);
+  }
+  .rows :global(span) {
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+    color: var(--pass);
+  }
+  .rows :global(.is-missed span) {
+    color: var(--fail);
+  }
+  .rows :global(p) {
+    grid-column: 2 / -1;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .report .arrow-link {
+    margin-top: auto;
+    font-size: 0.9375rem;
+  }
+
+  @media (max-width: 960px) {
     .hunt {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         'intro'
         'device'
-        'results'
-        'arcade';
-      gap: 20px;
+        'feedback';
+      gap: 24px;
+    }
+    .device {
+      width: min(400px, 100%);
+      box-sizing: border-box;
+      margin-inline: auto;
     }
   }
-  @media (max-width: 420px) {
-    .coupon {
-      margin-right: -20px;
+  /* Phones: the shop is as tall as the screen, so the clock and the Report button share one bar,
+     which sticks to the bottom of the screen while the clock runs. */
+  @media (max-width: 720px) {
+    .rules {
+      margin-top: 22px;
+      font-size: 1rem;
+    }
+    .rules li {
+      padding: 11px 0;
+    }
+    .bar {
+      order: 1;
+      padding: 14px 10px 10px;
+    }
+    .controls {
+      order: 2;
+      padding: 6px 6px 10px;
+    }
+    .controls .status {
+      margin-bottom: 6px;
+    }
+    .report {
+      min-height: 606px;
+    }
+    [data-again-row] {
+      padding-top: 14px;
+    }
+    .hunt[data-state='playing'] .bar,
+    .hunt[data-state='playing'] .controls {
+      position: sticky;
+      z-index: 4;
+      background: var(--term);
+    }
+    .hunt[data-state='playing'] .controls {
+      /* a little below the edge, so its round corners don't show the shop behind them */
+      bottom: -10px;
+      margin: 0 -10px -10px;
+      padding: 6px 16px 20px;
+      border-radius: 0 0 32px 32px;
+    }
+    .hunt[data-state='playing'] .bar {
+      /* just above the button, tucked behind it a little so no gap can show */
+      z-index: 3;
+      bottom: 104px;
+      margin: 0 -10px;
+      padding: 14px 20px 10px;
+    }
+    /* Focused parts of the shop scroll clear of the bar. */
+    .shop :is(button, input) {
+      scroll-margin-bottom: 180px;
+    }
+    :global(:root[data-hunting] .tick-buddy),
+    :global(:root[data-hunting] .walk-line) {
+      visibility: hidden;
     }
   }
 </style>

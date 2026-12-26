@@ -1,5 +1,5 @@
-// English and German for the homepage and the small-business page (/ and /websites, /de and
-// /de/websites). English data lives in src/data/profile.ts; the German versions of those fields
+// English and German for the four main pages and the small-business page (/, /work, /playground,
+// /about and /websites, and the same under /de). English data lives in src/data/profile.ts; the German versions of those fields
 // are below, merged over the English by `profileFor('de')`. Case studies, the CV and the inbox
 // stay English. German copy needs a native speaker's proofread before big changes go live.
 import * as en from '../data/profile';
@@ -8,10 +8,19 @@ import type { Project } from '../data/profile';
 export type Lang = 'en' | 'de';
 
 // Pages that exist in both languages, by their English path.
-const localized = ['/', '/websites'];
+const localized = ['/', '/work', '/playground', '/about', '/websites'];
 export const pathFor = (lang: Lang, enPath: string) => (lang === 'de' ? (enPath === '/' ? '/de' : `/de${enPath}`) : enPath);
 export const alternatesFor = (enPath: string) =>
   localized.includes(enPath) ? { en: enPath, de: pathFor('de', enPath) } : undefined;
+
+// The four main pages, in the order "Next page" walks through them.
+export const mainPages = [
+  { id: 'home', path: '/' },
+  { id: 'work', path: '/work' },
+  { id: 'play', path: '/playground' },
+  { id: 'about', path: '/about' },
+] as const;
+export type PageId = (typeof mainPages)[number]['id'];
 
 /* ---------- German versions of the profile data ---------- */
 
@@ -53,6 +62,8 @@ const deProjects: Record<string, Partial<Project>> = {
   },
   ellanielos: { kind: 'Website für ein kleines Unternehmen' },
   chidinma: { kind: 'Persönliches Portfolio · Datenanalystin' },
+  'ojo-perfume': { kind: 'Konzept · 3D-Onlineshop', stat: 'Zehn Produkte · 28 automatische Tests' },
+  'tan-solar': { kind: 'Konzept · 3D-Scroll-Story', stat: '9 automatische Tests' },
   'lagos-in-3d': { kind: 'Konzept · 3D-Scroll-Story' },
   drewsvisualz: { kind: 'Website für einen Fotografen' },
   linkhut: { kind: 'QA School · Team-Testprogramm', stat: '63 Testfälle · 2 Bugs gemeldet', builtBy: 'Plattform von Linkhut' },
@@ -69,20 +80,20 @@ const deExperience = {
   context: 'Nigerianisches Fintech-Start-up, das MoneyGuard entwickelt: eingebetteten Schutz vor Cyberbetrug für Bankkunden.',
   groups: [
     {
-      label: 'QA & Tests',
+      label: 'Testen',
       items: [
-        'Testleitung bei QA-Projekten für Wimikas eigene Produkte und Kundenaufträge: Testpläne, strukturierte Testfälle und Bug-Reports.',
-        'End-to-End-Abläufe der MoneyGuard-App vor dem Release im App Store geprüft.',
-        'End-to-End- sowie Sicherheits- und Missbrauchstests vor dem öffentlichen Launch unterstützt.',
-        'Überführe bestehende manuelle QA-Abläufe in Playwright- und TypeScript-Suites.',
+        'Testleitung für Wimikas eigene Produkte und Kundenaufträge: Testpläne, Testfälle und Bug-Reports.',
+        'Die MoneyGuard-App vor dem Release im App Store von Anfang bis Ende geprüft.',
+        'Sicherheits- und Missbrauchstests vor dem öffentlichen Launch unterstützt.',
+        'Überführe manuelle QA-Abläufe in Playwright- und TypeScript-Suites.',
       ],
     },
     {
-      label: 'Webentwicklung',
+      label: 'Bauen',
       items: [
-        'Die erste Wimika/MoneyGuard-Website mit React, Vite, Tailwind und shadcn/ui gebaut (über 10 Seiten).',
-        'Als heutige Astro-Website mit 20 Seiten auf Firebase Hosting neu gebaut, Formulare über eine Cloud Function angebunden.',
-        'Prüfungen für regulierte Formulierungen und WCAG-Kontraste in den Build eingebaut, sodass Texte und Barrierefreiheit bei jedem Build getestet werden.',
+        'Die erste Website für Wimika und MoneyGuard mit React gebaut, über 10 Seiten.',
+        'Als heutige Astro-Website mit 20 Seiten neu gebaut, Formulare über eine Cloud Function angebunden.',
+        'Prüfungen in jeden Build eingebaut, sodass regulierte Formulierungen und Kontraste getestet sind, bevor etwas live geht.',
       ],
     },
     {
@@ -107,20 +118,20 @@ const deExperience = {
 
 const deSkills = [
   { label: 'Webentwicklung', items: ['Astro', 'React', 'Vite', 'TypeScript', 'Tailwind CSS', 'shadcn/ui', 'GSAP'] },
-  { label: 'Hosting & Auslieferung', items: ['Firebase Hosting', 'Cloud Functions', 'Netlify', 'Responsive, barrierefreie Builds'] },
-  { label: 'Testautomatisierung', items: ['Playwright', 'TypeScript', 'GitHub'], note: 'In Arbeit' },
-  { label: 'API-Tests', items: ['Postman', 'Request/Response-Validierung'] },
+  { label: 'Testautomatisierung', items: ['Playwright', 'TypeScript', 'GitHub'], note: 'in Arbeit' },
   {
-    label: 'Manuell & explorativ',
-    items: ['Testpläne', 'Testfalldesign', 'Funktionsübergreifende Tests', 'Prüfung gegen das PRD', 'Sicherheits- und Missbrauchstests'],
+    label: 'Manuell und explorativ',
+    items: ['Testpläne', 'Testfalldesign', 'funktionsübergreifende Tests', 'Prüfung gegen das PRD', 'Sicherheits- und Missbrauchstests'],
   },
-  { label: 'Bug-Tracking', items: ['Azure DevOps', 'Strukturierte Bug-Logs'] },
+  { label: 'API-Tests', items: ['Postman', 'Request- und Response-Validierung'] },
+  { label: 'Hosting und Auslieferung', items: ['Firebase Hosting', 'Cloud Functions', 'Netlify'] },
+  { label: 'Bug-Tracking', items: ['Azure DevOps', 'strukturierte Bug-Logs'] },
 ];
 
 const deEducation = [
-  { title: 'B.Sc. Software Engineering', detail: 'Babcock University · Second Class Upper', date: '2024' },
-  { title: 'QA School', detail: 'Playwright, API-Tests mit Postman, Scandium', date: 'Weiterbildung' },
-  { title: 'National Youth Service Corps', detail: 'Abgeschlossen (nigerianischer Nationaldienst)', date: 'März 2026' },
+  { title: 'B.Sc. Software Engineering', detail: 'Babcock University, Second Class Upper, 2024' },
+  { title: 'QA School', detail: 'Playwright, API-Tests mit Postman, Scandium' },
+  { title: 'National Youth Service Corps', detail: 'Nigerianischer Nationaldienst, abgeschlossen im März 2026' },
 ];
 
 const deHireRoutes: Record<string, { label: string; proof?: Record<string, string> }> = {
@@ -167,11 +178,16 @@ export const profileFor = (lang: Lang) => {
 
 /* ---------- Interface text ---------- */
 
+const words = {
+  en: ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'],
+  de: ['Keine', 'Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn', 'Elf', 'Zwölf'],
+};
+
 export const ui = {
   en: {
     skip: 'Skip to content',
-    nav: { work: 'Work', experience: 'Experience', skills: 'Skills', contact: 'Contact', sections: 'Sections', backToTop: 'back to top', home: 'home' },
-    lang: { switchTo: 'Deutsch', switchShort: 'DE', switchLabel: 'Diese Seite auf Deutsch' },
+    nav: { home: 'Home', work: 'Work', play: 'Playground', about: 'About', pages: 'Pages', menu: 'Menu', close: 'Close', next: 'Next page', backToTop: 'back to top', homeLink: 'home' },
+    lang: { switchTo: 'Deutsch', switchShort: 'DE', switchLabel: 'Diese Seite auf Deutsch', readThis: 'This page in English' },
     theme: { toDark: 'Switch to dark theme', toLight: 'Switch to light theme' },
     hire: {
       button: 'Hiring?',
@@ -190,11 +206,9 @@ export const ui = {
       whatsapp: 'WhatsApp me ↗',
       email: 'Email me',
       more: 'All the ways to reach me →',
-      otherLang: '',
     },
     work: {
-      lede: "What I've built and tested.",
-      desk: 'Or pick them up from my desk, in 3D →',
+      lede: (all: number, built: number, tested: number) => `${words.en[all]} projects. ${words.en[built]} I built and tested, ${words.en[tested].toLowerCase()} I only tested.`,
       cta: 'Case study',
       testReport: 'Test report',
       checklist: 'Release checklist',
@@ -211,7 +225,7 @@ export const ui = {
       lenses: { all: 'Everything', tester: 'Testing', developer: 'Web development', business: 'Business sites' },
       showing: (lens: string) => `Showing ${lens.toLowerCase()} first`,
       showingAll: 'Showing everything',
-      cols: { project: 'Project', built: 'Built', checked: 'Checked' },
+      checked: 'Checked',
       speed: 'Speed',
       access: 'Accessibility',
       bugs: (n: number) => (n === 1 ? '1 bug logged' : `${n} bugs logged`),
@@ -219,8 +233,9 @@ export const ui = {
       more: (n: number) => `Show ${n} more projects`,
     },
     hero: {
+      who: ', QA tester and web developer in Lagos.',
       seeWork: 'See my work',
-      tickPick: 'Tap something and I’ll check it.',
+      tickPick: 'Tap a heading or a project and I’ll check it.',
       tickPutBack: 'Put it back',
       viewCv: 'View CV',
       emailMe: 'Email me',
@@ -230,29 +245,55 @@ export const ui = {
       caption: "This site's own Playwright suite. The panel is built from the latest real run.",
       readTests: 'Read the tests ↗',
     },
-    testimonials: { title: 'What people say', original: 'Read the original', quoteNote: '' },
-    experience: { title: 'Experience', fullTitle: 'Full title', also: (labels: string[]) => `Also at Wimika: ${labels.map((l) => l.toLowerCase()).join(' and ')}` },
-    skills: {
-      title: 'Skills & training',
-      currently: 'Currently',
-      now: 'Learning Playwright + TypeScript and converting my manual QA workflows into automated suites. The first public sample is this website: its tests run against every build, and the panel at the top of the page shows the latest run.',
-      follow: 'Follow along on GitHub',
+    // *Stars* mark the green words; the sentence lights up as it scrolls into view.
+    home: {
+      say: 'I *test* software at a Nigerian fintech and I *build* websites. Every site I ship gets tested the way an app does: by scripts, on real phones, and by someone trying to *break* it.',
+      more: 'More about me',
+      projects: 'Projects',
+      all: (n: number) => `All ${n} projects`,
+      wimika: 'Built and tested',
+      moneyguard: 'Tested before launch',
+      lagos: 'Concept, built',
+      // The seven flows in profile.ts, shortened to fit the card.
+      flows: ['Sign-up and OTP', 'KYC and bank linking', 'Paid checkout', 'Policy issuance', 'Device binding', 'Account deletion', 'Security and abuse'],
+      numbers: 'By the numbers',
+      quoteBy: (role: string, company: string) => `, ${role} at ${company}. I built her portfolio.`,
+    },
+    desk: {
+      title: ['My desk,', 'in 3D'],
+      text: 'Nearly every object is something I made or tested. Pick up the danfo and you’re in Lagos.',
+      open: 'Open the desk',
+      alt: 'A low-poly 3D desk with a monitor, a phone, a toy danfo, a camera, a chart, a lamp and a mug',
+    },
+    play: {
+      lede: 'Made for fun, and all playable right here.',
+      tick: 'And the tick',
+      tickMouse: 'Pick it up from the bottom of the screen and drop it on any heading. It checks that the words are easy to read against their background.',
+      tickTouch: 'Tap it at the bottom of the screen, then tap any heading. It checks that the words are easy to read against their background.',
+    },
+    about: {
+      intro: 'I’m a QA tester at a Nigerian fintech who also builds production websites. I ship sites with the checks built in, and test products end to end before they launch.',
+      role: 'Software Tester at Wimika',
+      since: 'Since July 2024. Wimika is the Nigerian startup behind MoneyGuard, fraud protection for banking customers.',
+      fullTitle: 'Full title',
+      also: 'Also at Wimika: compliance and business development',
+      skills: 'Skills',
+      training: 'Training',
     },
     contact: {
       title: 'Hiring a tester, or need a website that looks good and works well on every device?',
-      chat: 'Prefer to chat?',
-      chatLink: 'Message me on WhatsApp ↗',
+      email: 'Email me',
       business: 'Need a website for your business?',
       businessLink: 'See how I work →',
-      viewCv: 'View CV →',
+      viewCv: 'View CV',
     },
     footer: { built: 'Built with Astro. Tested with Playwright:', readTests: 'read the tests ↗', season: 'Merry Christmas from Lagos' },
     suggest: { text: '', go: '', stay: '' },
   },
   de: {
     skip: 'Zum Inhalt springen',
-    nav: { work: 'Arbeiten', experience: 'Erfahrung', skills: 'Kenntnisse', contact: 'Kontakt', sections: 'Bereiche', backToTop: 'zurück nach oben', home: 'Startseite' },
-    lang: { switchTo: 'English', switchShort: 'EN', switchLabel: 'This page in English' },
+    nav: { home: 'Start', work: 'Arbeiten', play: 'Spielwiese', about: 'Über mich', pages: 'Seiten', menu: 'Menü', close: 'Schließen', next: 'Nächste Seite', backToTop: 'zurück nach oben', homeLink: 'Startseite' },
+    lang: { switchTo: 'English', switchShort: 'EN', switchLabel: 'This page in English', readThis: 'Diese Seite auf Deutsch' },
     theme: { toDark: 'Zum dunklen Design wechseln', toLight: 'Zum hellen Design wechseln' },
     hire: {
       button: 'Sie suchen?',
@@ -271,11 +312,10 @@ export const ui = {
       whatsapp: 'Per WhatsApp schreiben ↗',
       email: 'E-Mail schreiben',
       more: 'Alle Kontaktwege →',
-      otherLang: 'This page in English →',
     },
     work: {
-      lede: 'Was ich gebaut und getestet habe. Die Fallstudien sind auf Englisch.',
-      desk: 'Oder nehmen Sie sie von meinem Schreibtisch, in 3D (EN) →',
+      lede: (all: number, built: number, tested: number) =>
+        `${words.de[all]} Projekte. ${words.de[built]} habe ich gebaut und getestet, ${words.de[tested].toLowerCase()} nur getestet. Die Fallstudien sind auf Englisch.`,
       cta: 'Fallstudie (EN)',
       testReport: 'Testbericht',
       checklist: 'Release-Checkliste',
@@ -292,7 +332,7 @@ export const ui = {
       lenses: { all: 'Alles', tester: 'Testen', developer: 'Webentwicklung', business: 'Firmen-Websites' },
       showing: (lens: string) => `Zuerst: ${lens}`,
       showingAll: 'Alle Projekte',
-      cols: { project: 'Projekt', built: 'Gebaut', checked: 'Geprüft' },
+      checked: 'Geprüft',
       speed: 'Tempo',
       access: 'Barrierefreiheit',
       bugs: (n: number) => `${n} ${n === 1 ? 'Bug' : 'Bugs'} gemeldet`,
@@ -300,8 +340,9 @@ export const ui = {
       more: (n: number) => `${n} weitere Projekte zeigen`,
     },
     hero: {
+      who: ', QA-Tester und Webentwickler in Lagos.',
       seeWork: 'Meine Arbeiten',
-      tickPick: 'Tippen Sie auf etwas, ich prüfe es.',
+      tickPick: 'Tippen Sie auf eine Überschrift oder ein Projekt, ich prüfe es.',
       tickPutBack: 'Zurücklegen',
       viewCv: 'Lebenslauf (EN)',
       emailMe: 'E-Mail schreiben',
@@ -311,21 +352,45 @@ export const ui = {
       caption: 'Die eigene Playwright-Testsuite dieser Website. Das Panel zeigt den letzten echten Testlauf.',
       readTests: 'Tests ansehen ↗',
     },
-    testimonials: { title: 'Was andere sagen', original: 'Original ansehen', quoteNote: 'Original auf Englisch' },
-    experience: { title: 'Erfahrung', fullTitle: 'Vollständiger Titel', also: (labels: string[]) => `Außerdem bei Wimika: ${labels.join(' und ')}` },
-    skills: {
-      title: 'Kenntnisse & Weiterbildung',
-      currently: 'Aktuell',
-      now: 'Ich lerne Playwright mit TypeScript und überführe meine manuellen QA-Abläufe in automatisierte Suites. Das erste öffentliche Beispiel ist diese Website: Ihre Tests laufen bei jedem Build, und das Panel oben auf der Seite zeigt den letzten Lauf.',
-      follow: 'Auf GitHub mitverfolgen',
+    home: {
+      say: 'Ich *teste* Software bei einem nigerianischen Fintech und ich *baue* Websites. Jede davon wird geprüft wie eine App: von Skripten, auf echten Handys und von jemandem, der versucht, sie *kaputtzumachen.*',
+      more: 'Mehr über mich',
+      projects: 'Projekte',
+      all: (n: number) => `Alle ${n} Projekte`,
+      wimika: 'Gebaut und getestet',
+      moneyguard: 'Vor dem Launch getestet',
+      lagos: 'Konzept, gebaut',
+      flows: ['Registrierung und OTP', 'KYC und Bankkonto', 'Bezahlter Checkout', 'Policenausstellung', 'Gerätebindung', 'Kontolöschung', 'Sicherheit und Missbrauch'],
+      numbers: 'In Zahlen',
+      quoteBy: (role: string, company: string) => `, ${role} bei ${company}. Ihr Portfolio habe ich gebaut. Original auf Englisch.`,
+    },
+    desk: {
+      title: ['Mein', 'Schreibtisch,', 'in 3D'],
+      text: 'Fast jedes Objekt habe ich gebaut oder getestet. Nehmen Sie den Danfo in die Hand und Sie sind in Lagos.',
+      open: 'Zum Schreibtisch (EN)',
+      alt: 'Ein 3D-Schreibtisch mit Monitor, Handy, Spielzeug-Danfo, Kamera, Diagramm, Lampe und Tasse',
+    },
+    play: {
+      lede: 'Zum Spaß gemacht, und alles direkt hier spielbar.',
+      tick: 'Und der Haken',
+      tickMouse: 'Nehmen Sie ihn vom unteren Bildschirmrand und lassen Sie ihn auf einer Überschrift los. Er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
+      tickTouch: 'Tippen Sie ihn am unteren Bildschirmrand an, dann eine Überschrift. Er prüft, ob sich die Wörter gut vom Hintergrund abheben.',
+    },
+    about: {
+      intro: 'Ich bin QA-Tester bei einem nigerianischen Fintech und baue auch Websites für den echten Einsatz. Meine Websites kommen mit eingebauten Prüfungen, und Produkte teste ich vor dem Launch von Anfang bis Ende.',
+      role: 'Softwaretester bei Wimika',
+      since: 'Seit Juli 2024. Wimika ist das nigerianische Start-up hinter MoneyGuard, einem Betrugsschutz für Bankkunden.',
+      fullTitle: 'Vollständiger Titel',
+      also: 'Außerdem bei Wimika: Compliance und Geschäftsentwicklung',
+      skills: 'Kenntnisse',
+      training: 'Ausbildung',
     },
     contact: {
       title: 'Sie suchen einen Tester oder brauchen eine Website, die gut aussieht und auf jedem Gerät funktioniert?',
-      chat: 'Lieber chatten?',
-      chatLink: 'Schreiben Sie mir auf WhatsApp ↗',
+      email: 'E-Mail schreiben',
       business: 'Sie brauchen eine Website für Ihr Unternehmen?',
       businessLink: 'So arbeite ich →',
-      viewCv: 'Lebenslauf ansehen (EN) →',
+      viewCv: 'Lebenslauf (EN)',
     },
     footer: { built: 'Gebaut mit Astro. Getestet mit Playwright:', readTests: 'Tests ansehen ↗', season: 'Frohe Weihnachten aus Lagos' },
     suggest: { text: 'Diese Seite gibt es auch auf Deutsch.', go: 'Auf Deutsch lesen', stay: 'Auf Englisch bleiben' },

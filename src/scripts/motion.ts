@@ -62,6 +62,14 @@ if (!reduceMotion) {
     { passive: true },
   );
 
+  // The desk drifts up a little slower than the page.
+  for (const el of document.querySelectorAll<HTMLElement>('[data-drift]')) {
+    scroll(animate(el, { transform: ['translateY(60px)', 'translateY(0px)'] }, { ease: 'linear' }), {
+      target: el.closest('section')!,
+      offset: ['start end', 'end end'],
+    });
+  }
+
   for (const phone of document.querySelectorAll<HTMLElement>('.shots .phone')) {
     const card = phone.closest('article');
     if (!card) continue;

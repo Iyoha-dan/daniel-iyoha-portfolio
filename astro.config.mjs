@@ -6,5 +6,7 @@ export default defineConfig({
   site: 'https://daniel-iyoha.web.app',
   server: { port: 4371 },
   build: { format: 'file' },
+  // The links in the header fetch their page on hover, so the page turn starts at once.
+  prefetch: true,
   devToolbar: { enabled: false },
 });

@@ -22,7 +22,8 @@ const t = ui[lang].theme;
 
 <script>
   const root = document.documentElement;
-  const button = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')!;
+  // One in the header, one in the phone menu.
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')];
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,7 +31,7 @@ const t = ui[lang].theme;
 
   const label = () => {
     const next = current() === 'dark' ? 'light' : 'dark';
-    button.setAttribute('aria-label', (next === 'dark' ? button.dataset.labelDark : button.dataset.labelLight) ?? `Switch to ${next} theme`);
+    for (const b of buttons) b.setAttribute('aria-label', (next === 'dark' ? b.dataset.labelDark : b.dataset.labelLight) ?? `Switch to ${next} theme`);
   };
 
   const apply = (theme: 'light' | 'dark') => {
@@ -44,7 +45,7 @@ const t = ui[lang].theme;
     label();
   };
 
-  button.addEventListener('click', () => {
+  for (const button of buttons) button.addEventListener('click', () => {
     const next = current() === 'dark' ? 'light' : 'dark';
     if (!document.startViewTransition || reduceMotion.matches) {
       apply(next);
@@ -74,9 +75,8 @@ const t = ui[lang].theme;
   .theme-toggle {
     display: inline-grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    margin-left: 4px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 1px solid var(--line-strong);
     border-radius: 50%;

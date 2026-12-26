@@ -1,0 +1,41 @@
+---
+// The page turn (PageTurn.astro), the part that belongs in <head>: the browser decides whether to
+// animate before it first draws the new page, so the opt-in and the listeners are inline here (from
+// a stylesheet they often came too late), and drawing waits until the page's content is parsed.
+import { mainPages, pathFor } from '../i18n';
+const turning = mainPages.flatMap((p) => [pathFor('en', p.path), pathFor('de', p.path)]);
+---
+
+<link rel="expect" href="#main" blocking="render" />
+<style is:inline>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
+</style>
+<script is:inline define:vars={{ turning }}>
+  // Leaving: this page's tick has set off, so it isn't in the last picture of it. (pageshow: back
+  // again through the browser's Back button.)
+  addEventListener('pageswap', (e) => {
+    if (!e.viewTransition) return;
+    // Any other page (a case study, the desk) doesn't take part: don't offer it the animation, or
+    // Chrome logs an error.
+    const to = new URL(e.activation.entry.url).pathname.replace(/\.html$/, '');
+    if (turning.includes(to)) document.documentElement.dataset.leaving = '';
+    else e.viewTransition.skipTransition();
+  });
+  addEventListener('pageshow', () => delete document.documentElement.dataset.leaving);
+  addEventListener('pagereveal', (e) => {
+    delete document.documentElement.dataset.leaving;
+    const turn = e.viewTransition;
+    if (!turn) return;
+    const d = document.documentElement;
+    d.dataset.turning = d.dataset.turned = '';
+    turn.ready.catch(() => {}); // cut short, e.g. by another click
+    turn.finished.finally(() => {
+      delete d.dataset.turning;
+      d.dispatchEvent(new Event('turned'));
+    });
+  });
+</script>

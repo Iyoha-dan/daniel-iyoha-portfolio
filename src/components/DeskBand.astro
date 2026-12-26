@@ -1,0 +1,186 @@
+---
+// The full-width band that leads to /desk. Everyone gets a picture of the desk; on computers with
+// a mouse the real 3D desk takes its place as the band comes near: it leans towards the pointer,
+// objects lift, and a click opens that object on /desk. The picture is a capture of that same
+// scene (createDesk in light mode, 1300 x 860, 1.5x), so the swap doesn't show; take a new one if the
+// desk changes.
+import { Image } from 'astro:assets';
+import picture from '../assets/desk.webp';
+import { deskItems } from '../data/desk';
+import { ui, type Lang } from '../i18n';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+const t = ui[lang].desk;
+const names = Object.fromEntries(deskItems.map((i) => [i.id, `${i.object} · ${i.short}`]));
+---
+
+<section class="band" aria-labelledby="desk-title" data-desk-band data-names={JSON.stringify(names)}>
+  <div class="wrap band-inner">
+    <div class="band-text">
+      <h2 id="desk-title">{t.title.map((line, i) => <Fragment>{i > 0 && ' '}<span>{line}</span></Fragment>)}</h2>
+      <p>{t.text}</p>
+      <a class="btn btn-lg open" href="/desk" hreflang="en">{t.open} <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="band-desk" data-drift>
+      <Image src={picture} alt={t.alt} widths={[640, 960, 1300, 1950]} sizes="(min-width: 861px) min(62vw, 860px), 118vw" class="band-picture" />
+      <div class="band-scene" data-band-scene><span class="band-tag" data-band-tag hidden aria-hidden="true"></span></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const band = document.querySelector<HTMLElement>('[data-desk-band]');
+  const live = matchMedia('(min-width: 961px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  // Only with a real graphics card: drawn by the processor alone, the desk would slow the page down.
+  const hasWebgl = () => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+      gl?.getExtension('WEBGL_lose_context')?.loseContext(); // only a test: hand the GPU back
+      return !!gl;
+    } catch {
+      return false;
+    }
+  };
+  if (band && live.matches) {
+    new IntersectionObserver(
+      ([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        if (!hasWebgl()) return;
+        import('../scripts/desk-scene')
+          .then(({ createDesk }) =>
+            createDesk({
+              container: band.querySelector<HTMLElement>('[data-band-scene]')!,
+              tag: band.querySelector<HTMLElement>('[data-band-tag]')!,
+              names: JSON.parse(band.dataset.names!),
+              reduceMotion: false,
+              dark: false, // the band is the same dark green in both themes
+              arrival: false,
+              onPick: (id) => {
+                if (id) location.href = `/desk#${id}`;
+              },
+              onReady: () => (band.dataset.live = ''),
+            }),
+          )
+          .catch(() => {}); // the picture stays
+      },
+      { rootMargin: '400px 0px' },
+    ).observe(band);
+  }
+</script>
+
+<style>
+  .band {
+    margin-top: clamp(88px, 12vw, 168px);
+    overflow: hidden;
+    background: #13281e;
+    color: #e9e8e1;
+  }
+  .band-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    align-items: center;
+    min-height: clamp(560px, 50vw, 720px);
+  }
+  .band-text {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: start;
+    gap: 24px;
+  }
+  h2 {
+    font-size: clamp(2.75rem, 1.6rem + 3.9vw, 4.75rem);
+    font-weight: 750;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+  }
+  h2:lang(de) {
+    font-size: clamp(2.4rem, 1.4rem + 3vw, 3.7rem);
+  }
+  h2 span {
+    display: block;
+  }
+  .band p {
+    max-width: 17em; /* clear of the desk's corner */
+    font-size: clamp(1.125rem, 1.03rem + 0.35vw, 1.3125rem);
+    line-height: 1.45;
+    color: #d5dcd3;
+  }
+  .open {
+    border-color: #6fd39c;
+    background: #6fd39c;
+    color: #0d1f17;
+  }
+  @media (hover: hover) {
+    .open:hover {
+      border-color: #e9e8e1;
+      background: #e9e8e1;
+    }
+  }
+  .open:focus-visible {
+    outline-color: #e9e8e1;
+  }
+  /* Same shape as the picture (1300 x 860), a little larger than its column. */
+  .band-desk {
+    position: relative;
+    align-self: end;
+    width: 122%;
+    margin: 0 -8% -4% -14%;
+    aspect-ratio: 1300 / 860;
+  }
+  .band-picture,
+  .band-scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: opacity 400ms ease;
+  }
+  .band-scene {
+    opacity: 0;
+  }
+  .band-scene :global(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .band[data-live] .band-scene {
+    opacity: 1;
+  }
+  .band[data-live] .band-picture {
+    opacity: 0;
+  }
+  .band-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #e9e8e1;
+    color: #151513;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .band-tag[hidden] {
+    display: none;
+  }
+  @media (max-width: 860px) {
+    .band-inner {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 64px;
+    }
+    .band p {
+      max-width: 24em;
+    }
+    .band-desk {
+      width: 128%;
+      margin: 10% -14% -5%;
+    }
+  }
+</style>

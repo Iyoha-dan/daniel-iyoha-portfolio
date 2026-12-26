@@ -1,6 +1,6 @@
 ---
-// The homepage's Work section: a ledger. Every project is one row with what was built and what was
-// checked side by side ("I build websites, then I try to break them", as a layout). A row opens in
+// The Work page's list: a ledger. Every project is one row with its name, what it is and what was
+// checked. A row opens in
 // place to show the screenshots, the checks and the links; one row is open at a time. Rows take the
 // same space at 6 projects or 20, and phones get the same pattern, stacked.
 // - "Show first" reorders the rows for the visitor (the same routes as the header's Hiring? menu);
@@ -16,9 +16,10 @@ import { ui, type Lang } from '../i18n';
 
 interface Props {
   projects: Project[];
+  lede: string;
   lang?: Lang;
 }
-const { projects, lang = 'en' } = Astro.props;
+const { projects, lede, lang = 'en' } = Astro.props;
 const t = ui[lang].work;
 
 const shots = import.meta.glob<{ default: ImageMetadata }>('../assets/work/*.jpg', { eager: true });
@@ -31,7 +32,6 @@ const proof = (p: Project) => {
   if (p.results) return `${total(p).toLocaleString(lang)} ${t.testCases}`;
   return p.stat ?? '';
 };
-const built = (p: Project) => p.builtBy ?? (p.stack ?? []).slice(0, 3).join(' · ');
 // Everything the aria-hidden reports show, in words.
 const spoken = (p: Project) => {
   if (p.scores) return `${t.spokenScores}: ${p.scores.values.map((s) => `${s.label} ${s.value}`).join(', ')}`;
@@ -47,27 +47,22 @@ for (const r of hireRoutes) {
   lensOrders[r.id] = [...first, ...projects.map((p) => p.slug).filter((s) => !first.includes(s))];
 }
 const lenses = (['all', 'tester', 'developer', 'business'] as const).filter((id) => lensOrders[id]);
-const LIMIT = 8;
+// Eight rows, then a button for the rest; never a button that hides a single project.
+const LIMIT = projects.length === 9 ? 9 : 8;
 ---
 
 <section
   id="work"
-  class="work-index wrap section-rule"
+  class="wrap page-top"
   aria-labelledby="work-title"
   data-work
   data-limit={LIMIT}
   data-lenses={JSON.stringify(lensOrders)}
   data-showing={JSON.stringify(Object.fromEntries(lenses.map((id) => [id, id === 'all' ? t.showingAll : t.showing(t.lenses[id])])))}
 >
-  {/* The old Websites and QA sections lived here; links shared before still land on the work. */}
-  <span id="websites" class="anchor" aria-hidden="true"></span>
-  <span id="qa" class="anchor" aria-hidden="true"></span>
+  <h1 id="work-title" class="page-title">{ui[lang].nav.work}</h1>
   <div class="work-head">
-    <div class="section-head" data-reveal>
-      <h2 id="work-title">{ui[lang].nav.work}</h2>
-      <p class="section-lede">{t.lede}</p>
-      <a class="desk-link" href="/desk" hreflang="en">{t.desk}</a>
-    </div>
+    <p class="lede-lg">{lede}</p>
     <div class="lens" role="group" aria-labelledby="lens-label">
       <span id="lens-label" class="lens-label">{t.lensLabel}:</span>
       <div class="lens-opts">
@@ -81,12 +76,6 @@ const LIMIT = 8;
       </div>
       <p class="sr-only" aria-live="polite" data-lens-status></p>
     </div>
-  </div>
-
-  <div class="cols" aria-hidden="true">
-    <span>{t.cols.project}</span>
-    <span>{t.cols.built}</span>
-    <span>{t.cols.checked}</span>
   </div>
 
   <ol class="ledger" data-work-list>
@@ -104,7 +93,7 @@ const LIMIT = 8;
             data-more={i >= LIMIT ? '' : undefined}
             style={`--accent:${p.accent ?? 'var(--qa-panel)'}`}
           >
-            <h3 class="row-h">
+            <h2 class="row-h">
               <button
                 type="button"
                 class="row-btn"
@@ -113,39 +102,19 @@ const LIMIT = 8;
                 aria-controls={`work-${p.slug}`}
                 data-row-btn
               >
-                <span class="swatch" aria-hidden="true" />
-                <span class="thumb" aria-hidden="true">
-                  {mob ? (
-                    <Image src={mob} alt="" widths={[112, 168]} sizes="56px" class="thumb-img" />
-                  ) : (
-                    <span class="thumb-mini">
-                      <span class="thumb-bar" />
-                      {p.results ? `${p.results.passed}/${total(p)}` : `${p.checks?.length ?? 0}/${p.checks?.length ?? 0}`}
-                    </span>
-                  )}
-                </span>
-                <span class="col-project">
-                  <span class="row-title">{p.title}</span>
-                  <span class="sr-only">, </span>
-                  <span class="row-kind">{p.kind}</span>
-                </span>
-                <span class="col-built">
-                  <span class="sr-only">. {t.cols.built}: </span>
-                  {built(p)}
-                </span>
+                <span class="row-title">{p.title}</span>
+                <span class="row-kind"><span class="sr-only">, </span>{p.kind}</span>
                 <span class="col-proof">
-                  <span class="sr-only">. {t.cols.checked}: </span>
+                  <span class="sr-only">. {t.checked}: </span>
                   <span class="proof-tick" aria-hidden="true">
                     ✓
                   </span>{' '}
                   <span data-proof>{proof(p)}</span>
                   {bugs && <span class="proof-bugs"> · {bugs}</span>}
                 </span>
-                <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                <span class="sign" aria-hidden="true" />
               </button>
-            </h3>
+            </h2>
 
             <div class="panel" id={`work-${p.slug}`} role="region" aria-labelledby={`work-${p.slug}-btn`}>
               <div class="panel-inner">
@@ -381,38 +350,13 @@ const LIMIT = 8;
 </script>
 
 <style>
-  .work-index {
-    padding-block: clamp(56px, 7vw, 96px);
-  }
   .work-head {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 20px 40px;
-  }
-  .section-head h2 {
-    font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
-    font-weight: 720;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-  }
-  .section-lede {
-    margin-top: 12px;
-    max-width: 60ch;
-    font-size: clamp(1rem, 0.96rem + 0.25vw, 1.15rem);
-    color: var(--ink-2);
-  }
-  .desk-link {
-    display: inline-block;
-    margin-top: 6px;
-    padding-block: 10px;
-    font-family: var(--mono);
-    font-size: 0.9rem;
-    color: var(--pass);
-  }
-  .anchor {
-    position: absolute;
+    gap: 24px 40px;
+    margin-block: clamp(24px, 3vw, 40px) clamp(40px, 4.6vw, 64px);
   }
 
   /* Show first */
@@ -429,26 +373,24 @@ const LIMIT = 8;
   .lens-opts {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 3px;
-    border: 1px solid var(--line-strong);
-    border-radius: 26px;
+    gap: 8px;
   }
   .lens-opts button {
     min-height: 44px;
-    padding: 0 16px;
-    border: 0;
+    padding: 0 18px;
+    border: 1px solid var(--line-strong);
     border-radius: 999px;
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 0.92rem;
+    font-weight: 600;
     cursor: pointer;
     transition:
       background-color 160ms ease,
       color 160ms ease;
   }
   .lens-opts button[aria-pressed='true'] {
+    border-color: var(--ink);
     background: var(--ink);
     color: var(--paper);
   }
@@ -462,17 +404,14 @@ const LIMIT = 8;
   }
 
   /* The ledger */
-  .cols {
-    display: none;
-  }
   .ledger {
-    margin: clamp(24px, 3vw, 40px) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--line-strong);
   }
   .row {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--line-strong);
     scroll-margin-top: 88px;
   }
   .row-h {
@@ -481,110 +420,76 @@ const LIMIT = 8;
   }
   .row-btn {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr) 24px;
-    grid-template-areas:
-      'thumb project chev'
-      'thumb proof chev';
-    column-gap: 14px;
-    row-gap: 2px;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    gap: 4px 16px;
     align-items: center;
     width: 100%;
-    min-height: 76px;
-    padding: 10px 4px;
+    padding: 20px 0;
     border: 0;
     background: transparent;
     color: var(--ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background-color 150ms ease;
   }
   .row-btn:focus-visible {
     outline: 3px solid var(--pass);
-    outline-offset: -3px;
+    outline-offset: 3px;
     border-radius: 6px;
-  }
-  .swatch {
-    display: none;
-  }
-  .thumb {
-    grid-area: thumb;
-    width: 56px;
-    height: 56px;
-    overflow: hidden;
-    border-radius: 10px;
-    background: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--edge);
-  }
-  .thumb-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-  }
-  .thumb-mini {
-    display: grid;
-    gap: 6px;
-    margin: 8px;
-    padding: 7px 6px;
-    border-radius: 6px;
-    background: var(--report-paper);
-    color: #151513;
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    line-height: 1;
-    text-align: center;
-  }
-  .thumb-bar {
-    height: 5px;
-    border-radius: 3px;
-    background: #15744a;
-  }
-  .col-project {
-    grid-area: project;
-    display: grid;
-    gap: 2px;
-    min-width: 0;
   }
   .row-title {
-    font-size: 1.1rem;
-    font-weight: 720;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    font-size: clamp(1.75rem, 1.35rem + 1.7vw, 2.6rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    transition: translate 260ms var(--ease-out);
   }
   .row-kind {
-    display: none;
-    font-size: 0.92rem;
-    color: var(--ink-2);
-  }
-  .col-built {
-    display: none;
-    font-size: 0.92rem;
+    grid-column: 1;
+    font-size: clamp(1.03rem, 1rem + 0.2vw, 1.19rem);
+    line-height: 1.35;
     color: var(--ink-2);
   }
   .col-proof {
-    grid-area: proof;
+    grid-column: 1;
     font-family: var(--mono);
-    font-size: 0.8rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
     color: var(--pass);
   }
   .proof-bugs {
     color: var(--fail);
   }
-  .chev {
-    grid-area: chev;
+  /* Plus, turning into a minus. */
+  .sign {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1;
+    width: 20px;
+    height: 20px;
     justify-self: end;
+  }
+  .sign::before,
+  .sign::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: 0;
+    width: 20px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: currentColor;
     transition: transform 260ms var(--ease-out);
   }
-  .row[data-open] .chev {
-    transform: rotate(180deg);
+  .sign::after {
+    transform: rotate(90deg);
   }
-  .row[data-open] .row-btn {
-    background: var(--paper-2);
+  .row[data-open] .sign::after {
+    transform: none;
   }
   @media (hover: hover) and (pointer: fine) {
-    .row-btn:hover {
-      background: var(--paper-2);
+    .row:not([data-open]) .row-btn:hover .row-title {
+      translate: 10px 0;
     }
   }
 
@@ -608,7 +513,7 @@ const LIMIT = 8;
   .panel-body {
     display: grid;
     gap: 18px;
-    padding: 6px 4px 28px;
+    padding: 4px 0 32px;
   }
 
   /* The stage: the project's colour with its screenshots, or the test report for QA work. */
@@ -828,78 +733,29 @@ const LIMIT = 8;
       clip-path: inset(0 0 0 0 round 3px);
     }
   }
-  /* Phones: separate pills that wrap. */
   @media (max-width: 960px) {
-    .lens-opts {
-      gap: 8px;
-      padding: 0;
-      border: 0;
-    }
-    .lens-opts button {
-      border: 1px solid var(--line-strong);
-    }
     .stage:has(.report) {
       padding-top: 18px;
     }
   }
 
-  /* ---------- Desktop: columns, and the open row splits into stage and side ---------- */
+  /* ---------- Desktop: one line per row, and the open row splits into stage and side ---------- */
   @media (min-width: 961px) {
-    .cols,
     .row-btn {
-      display: grid;
-      grid-template-columns: 10px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 4fr) 24px;
-      grid-template-areas: 'swatch project built proof chev';
-      column-gap: 24px;
-    }
-    .cols {
-      margin-top: clamp(24px, 3vw, 40px);
-      padding: 0 12px 10px;
-      font-size: 0.85rem;
-      color: var(--ink-3);
-    }
-    .cols span:first-child {
-      grid-column: 1 / 3;
-    }
-    .ledger {
-      margin-top: 0;
-    }
-    .row-btn {
-      min-height: 76px;
-      padding: 12px;
-    }
-    .swatch {
-      display: block;
-      grid-area: swatch;
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      background: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--edge);
-    }
-    .thumb {
-      display: none;
-    }
-    .row-title {
-      font-size: 1.25rem;
+      grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1.25fr) 24px;
+      column-gap: 32px;
+      padding: 26px 0;
     }
     .row-kind,
-    .col-built {
-      display: block;
-    }
-    .col-built {
-      grid-area: built;
-    }
-    .col-proof {
-      font-size: 0.82rem;
-    }
-    .chev {
-      transition: transform 260ms var(--ease-out);
+    .col-proof,
+    .sign {
+      grid-column: auto;
+      grid-row: auto;
     }
     .panel-body {
       grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
-      gap: 40px;
-      padding: 8px 12px 36px;
+      gap: 48px;
+      padding: 4px 0 44px;
     }
     .stage {
       height: 420px;
@@ -946,7 +802,8 @@ const LIMIT = 8;
   @media (prefers-reduced-motion: reduce) {
     .panel,
     .panel-inner,
-    .chev {
+    .row-title,
+    .sign::after {
       transition: none !important;
     }
   }
