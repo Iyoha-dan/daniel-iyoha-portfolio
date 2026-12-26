@@ -253,7 +253,6 @@ export const ui = {
       all: (n: number) => `All ${n} projects`,
       wimika: 'Built and tested',
       moneyguard: 'Tested before launch',
-      lagos: 'Concept, built',
       // The seven flows in profile.ts, shortened to fit the card.
       flows: ['Sign-up and OTP', 'KYC and bank linking', 'Paid checkout', 'Policy issuance', 'Device binding', 'Account deletion', 'Security and abuse'],
       numbers: 'By the numbers',
@@ -359,7 +358,6 @@ export const ui = {
       all: (n: number) => `Alle ${n} Projekte`,
       wimika: 'Gebaut und getestet',
       moneyguard: 'Vor dem Launch getestet',
-      lagos: 'Konzept, gebaut',
       flows: ['Registrierung und OTP', 'KYC und Bankkonto', 'Bezahlter Checkout', 'Policenausstellung', 'Gerätebindung', 'Kontolöschung', 'Sicherheit und Missbrauch'],
       numbers: 'In Zahlen',
       quoteBy: (role: string, company: string) => `, ${role} bei ${company}. Ihr Portfolio habe ich gebaut. Original auf Englisch.`,

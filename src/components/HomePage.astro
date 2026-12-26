@@ -12,7 +12,7 @@ import Contact from '../components/Contact.astro';
 import Tick from '../components/Tick.astro';
 import wimikaDesktop from '../assets/work/wimika-desktop.jpg';
 import wimikaPhone from '../assets/work/wimika-mobile.jpg';
-import lagos from '../assets/work/lagos-in-3d-desktop.jpg';
+import drews from '../assets/work/drewsvisualz-desktop.jpg';
 import { pathFor, profileFor, ui, type Lang } from '../i18n';
 
 interface Props {
@@ -286,11 +286,11 @@ const personData = {
           <span class="card-kind">{t.home.moneyguard}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{project('moneyguard-launch').stat}</span>
         </a>
-        <a class="card" href="/work/lagos-in-3d" data-reveal>
-          <span class="shot shot-lagos"><Image src={lagos} alt="" widths={[640, 1080, 1440]} sizes="(min-width: 861px) 900px, 160vw" /></span>
-          <h3>Lagos in 3D</h3>
-          <span class="card-kind">{t.home.lagos}</span>
-          <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('lagos-in-3d')}</span>
+        <a class="card" href="/work/drewsvisualz" data-reveal>
+          <span class="shot shot-drews"><Image src={drews} alt="" widths={[320, 640, 1080]} sizes="(min-width: 861px) 500px, 80vw" /></span>
+          <h3>DREWSVISUALZ</h3>
+          <span class="card-kind">{t.home.wimika}</span>
+          <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('drewsvisualz')}</span>
         </a>
       </div>
       <a class="btn btn-ghost btn-lg all" href={pathFor(lang, '/work')} data-astro-prefetch>{t.home.all(projects.length)} <span aria-hidden="true">→</span></a>
@@ -753,15 +753,21 @@ const personData = {
     margin-right: 0.7em;
     color: #6fd39c;
   }
-  .shot-lagos {
-    background: #1e5f69;
+  .shot-drews {
+    display: grid;
+    place-items: center;
+    background: #2e5b44;
   }
-  .shot-lagos :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transform: scale(1.65);
-    transform-origin: 100% 62%;
+  .shot-drews :global(img) {
+    width: 86%;
+    height: auto;
+    border-radius: 10px;
+  }
+  /* The long name needs the whole line on narrow phones. */
+  @media (max-width: 430px) {
+    .shot-drews ~ .card-kind {
+      grid-column: 1 / -1;
+    }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .card:hover .shot-wimika :global(.wimika-d) {
@@ -770,8 +776,8 @@ const personData = {
     .card:hover .shot-wimika :global(.wimika-m) {
       transform: translateY(-4%);
     }
-    .card:hover .shot-lagos :global(img) {
-      transform: scale(1.72);
+    .card:hover .shot-drews :global(img) {
+      transform: translateY(-1.2%);
     }
   }
   @media (hover: hover) {
