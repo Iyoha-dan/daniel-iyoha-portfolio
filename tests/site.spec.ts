@@ -77,6 +77,80 @@ test.describe('home', () => {
   });
 });
 
+test.describe('project cards that play', () => {
+  const shots = (page) => page.locator('#projects .shot');
+  const clips = (page) => page.locator('#projects video');
+  /** Notes every clip that starts, and when. */
+  const watch = async (page) => {
+    await page.goto('about:blank'); // leave the page opened before each test, or its cards count too
+    const asked: string[] = [];
+    page.on('request', (r) => r.url().includes('.mp4') && asked.push(r.url()));
+    await page.addInitScript(() => {
+      (window as any).played = [];
+      document.addEventListener('play', (e) => (window as any).played.push({ src: (e.target as HTMLVideoElement).src, at: performance.now() }), true);
+    });
+    return asked;
+  };
+  const played = (page) => page.evaluate(() => (window as any).played as { src: string; at: number }[]);
+
+  test('each plays once when you reach it, then leaves its last picture', async ({ page }) => {
+    test.slow();
+    const asked = await watch(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?intro=0');
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(400);
+    expect(asked).toHaveLength(0); // nothing is fetched until a card is near
+    await shots(page).nth(0).scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await played(page)).length).toBe(1);
+    expect((await played(page))[0].src).toContain('card-wimika.');
+    await shots(page).nth(1).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(async () => (await played(page)).length, { timeout: 12_000 }).toBe(3);
+    const [, second, third] = await played(page);
+    expect(second.src).toContain('card-ojo.');
+    expect(third.src).toContain('card-drewsvisualz.');
+    expect(third.at - second.at).toBeGreaterThan(2000); // never two at the same moment
+    await expect(clips(page)).toHaveCount(0, { timeout: 12_000 });
+    await shots(page).nth(0).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(1200);
+    expect(await played(page)).toHaveLength(3); // once is enough
+    await expect(shots(page).nth(0).locator('img:visible')).toHaveCount(1);
+  });
+
+  test('phones get the phone versions', async ({ page }) => {
+    const asked = await watch(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/de?intro=0');
+    await shots(page).nth(0).scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await played(page)).length).toBe(1);
+    await shots(page).nth(2).scrollIntoViewIfNeeded();
+    await expect.poll(() => asked.map((u) => u.match(/card-([\w-]+?)\./)![1]).sort().join(' ')).toBe('drewsvisualz-phone ojo wimika-phone');
+    for (const i of [0, 2]) await expect(shots(page).nth(i).locator('img:visible')).toHaveAttribute('src', /-phone/);
+  });
+
+  test('reduced motion shows the pictures and never fetches a clip', async ({ page }) => {
+    const asked = await watch(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    for (const shot of await shots(page).all()) {
+      await shot.scrollIntoViewIfNeeded();
+      await expect(shot.locator('img:visible')).toHaveCount(1);
+    }
+    await page.waitForTimeout(600);
+    expect(asked).toHaveLength(0);
+    await expect(clips(page)).toHaveCount(0);
+  });
+
+  test('a clip that will not load leaves the picture', async ({ page }) => {
+    await page.route(/\.mp4/, (r) => r.abort());
+    await page.goto('/?intro=0');
+    await shots(page).nth(0).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+    await expect(shots(page).nth(0).locator('video')).toHaveCount(0);
+    expect(await shots(page).nth(0).locator('img:visible').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBeGreaterThan(0);
+  });
+});
+
 test.describe('testimonials', () => {
   test('the homepage quotes a client’s own words, and their project page has the whole quote', async ({ page }) => {
     const t = testimonials.find((q) => q.highlight)!;
@@ -1572,7 +1646,7 @@ test.describe('tick, checking the page', () => {
     // The number is from the last run of these tests. If that run had a failure the tick says so, which is
     // right on the site but would make this test fail forever after.
     await stop(page, 'tests').evaluate((el) => (el.dataset.passed = el.dataset.of));
-    const found = { fits: 'no words run off the screen', pictures: '4 of 4 pictures loaded', contrast: /contrast \d+\.\d:1, easy to read/, tests: /(\d+) of \1 tests passed/ };
+    const found = { fits: 'no words run off the screen', pictures: '3 of 3 pictures loaded', contrast: /contrast \d+\.\d:1, easy to read/, tests: /(\d+) of \1 tests passed/ };
     for (const [kind, words] of Object.entries(found)) {
       await read(page, kind);
       await stamped(page, kind);
@@ -1606,7 +1680,7 @@ test.describe('tick, checking the page', () => {
     test.slow();
     await page.setViewportSize({ width: 1440, height: 900 });
     // Break three things on purpose: words off the screen, a missing picture, pale text.
-    await page.route(/drewsvisualz-desktop/, (r) => r.abort());
+    await page.route(/card-drewsvisualz/, (r) => r.abort());
     await page.reload();
     await page.evaluate(() => {
       const p = document.querySelector<HTMLElement>('.say + section h3:not([data-tick-stop])')!;
@@ -1619,7 +1693,7 @@ test.describe('tick, checking the page', () => {
     await expect(toast(page)).toContainText('✗words run off the screen: 1');
     await read(page, 'pictures');
     await failed('pictures');
-    await expect(toast(page)).toContainText('3 of 4 pictures loaded');
+    await expect(toast(page)).toContainText('2 of 3 pictures loaded');
     await read(page, 'contrast');
     await failed('contrast');
     await expect(toast(page)).toContainText('hard to read');

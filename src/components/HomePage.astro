@@ -10,10 +10,17 @@ import DeskBand from '../components/DeskBand.astro';
 import Numbers from '../components/Numbers.astro';
 import Contact from '../components/Contact.astro';
 import Tick from '../components/Tick.astro';
-import wimikaDesktop from '../assets/work/wimika-desktop.jpg';
-import wimikaPhone from '../assets/work/wimika-mobile.jpg';
-import ojo from '../assets/ojo-first-rain.jpg'; // the live site as the rain starts, without its words
-import drews from '../assets/work/drewsvisualz-desktop.jpg';
+// Each card's picture is the last moment of its clip. Both come from scripts/film-cards.mjs.
+import wimika from '../assets/cards/card-wimika.jpg';
+import wimikaPhone from '../assets/cards/card-wimika-phone.jpg';
+import ojo from '../assets/cards/card-ojo.jpg';
+import drews from '../assets/cards/card-drewsvisualz.jpg';
+import drewsPhone from '../assets/cards/card-drewsvisualz-phone.jpg';
+import wimikaClip from '../assets/cards/card-wimika.mp4';
+import wimikaPhoneClip from '../assets/cards/card-wimika-phone.mp4';
+import ojoClip from '../assets/cards/card-ojo.mp4';
+import drewsClip from '../assets/cards/card-drewsvisualz.mp4';
+import drewsPhoneClip from '../assets/cards/card-drewsvisualz-phone.mp4';
 import { pathFor, profileFor, ui, type Lang } from '../i18n';
 
 interface Props {
@@ -271,28 +278,34 @@ const personData = {
       <h2 id="projects-title" class="big">{t.home.projects}</h2>
       <div class="cards">
         <a class="card card-wide" href="/work/wimika-website" data-reveal>
-          <span class="shot shot-wimika">
-            <Image src={wimikaDesktop} alt="" widths={[480, 960, 1440]} sizes="(min-width: 1180px) 860px, 78vw" class="wimika-d" />
-            <Image src={wimikaPhone} alt="" widths={[160, 320, 480]} sizes="(min-width: 1180px) 220px, 24vw" class="wimika-m" />
+          <span class="shot shot-wimika" data-clip={wimikaClip} data-clip-phone={wimikaPhoneClip}>
+            <Image src={wimika} alt="" widths={[640, 1100, 1600, 2064]} sizes="(min-width: 1180px) 1100px, 92vw" class="from-tablet" />
+            <Image src={wimikaPhone} alt="" widths={[400, 800, 1200]} sizes="92vw" class="phones" />
           </span>
           <h3 data-tick-stop="pictures">wimika.ng</h3>
           <span class="card-kind">{t.home.wimika}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('wimika-website')}</span>
         </a>
         <a class="card" href="/work/ojo-perfume" data-reveal>
-          <span class="shot shot-ojo"><Image src={ojo} alt="" widths={[480, 800, 1200]} sizes="(min-width: 861px) 660px, 125vw" /></span>
+          <span class="shot shot-ojo" data-clip={ojoClip}><Image src={ojo} alt="" widths={[480, 800, 1200]} sizes="(min-width: 861px) 540px, 100vw" /></span>
           <h3>Òjò</h3>
           <span class="card-kind">{t.home.concept}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('ojo-perfume')}</span>
         </a>
         <a class="card" href="/work/drewsvisualz" data-reveal>
-          <span class="shot shot-drews"><Image src={drews} alt="" widths={[320, 640, 1080]} sizes="(min-width: 861px) 500px, 80vw" /></span>
+          <span class="shot shot-drews" data-clip={drewsClip} data-clip-phone={drewsPhoneClip}>
+            <Image src={drews} alt="" widths={[640, 1200]} sizes="(min-width: 861px) 540px, 100vw" class="from-tablet" />
+            <Image src={drewsPhone} alt="" widths={[390, 780]} sizes="92vw" class="phones" />
+          </span>
           <h3>DREWSVISUALZ</h3>
           <span class="card-kind">{t.home.wimika}</span>
           <span class="card-proof"><span aria-hidden="true">✓ </span>{speeds('drewsvisualz')}</span>
         </a>
       </div>
       <a class="btn btn-ghost btn-lg all" href={pathFor(lang, '/work')} data-astro-prefetch>{t.home.all(projects.length)} <span aria-hidden="true">→</span></a>
+      <script>
+        import '../scripts/cards';
+      </script>
     </section>
 
     <DeskBand lang={lang} />
@@ -714,48 +727,72 @@ const personData = {
     margin-bottom: 12px;
     overflow: hidden;
     border-radius: clamp(14px, 1.6vw, 20px);
+    transition: transform 160ms var(--ease-out);
+  }
+  /* The edge sits over the picture, or a pale one would hide it. */
+  .shot::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: inherit;
     box-shadow: inset 0 0 0 1px var(--edge);
   }
-  .shot :global(img) {
-    transition: transform 700ms var(--ease-out);
+  .shot :global(:is(img, video)) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 280ms var(--ease-out);
+  }
+  .shot :global(video) {
+    /* A hair larger, so the picture behind never shows at the rounded corners. */
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    opacity: 0;
+    transition:
+      opacity 200ms linear,
+      transform 280ms var(--ease-out);
+  }
+  .shot :global(video.on) {
+    opacity: 1;
+  }
+  .shot :global(.phones) {
+    display: none;
   }
   .shot-wimika {
     height: auto;
-    aspect-ratio: 1100 / 600;
+    aspect-ratio: 1376 / 750;
     background: #2817f7;
-  }
-  .shot-wimika :global(.wimika-d) {
-    position: absolute;
-    top: 10.5%;
-    left: 7%;
-    width: 78%;
-    border-radius: 10px;
-  }
-  .shot-wimika :global(.wimika-m) {
-    position: absolute;
-    top: 28%;
-    right: 6%;
-    width: 20%;
-    border: clamp(3px, 0.6vw, 7px) solid #151513;
-    border-radius: clamp(10px, 1.9vw, 22px);
   }
   .shot-ojo {
     background: #5b6f78;
   }
-  .shot-ojo :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
   .shot-drews {
-    display: grid;
-    place-items: center;
-    background: #2e5b44;
+    background: #c9925c;
   }
-  .shot-drews :global(img) {
-    width: 86%;
-    height: auto;
-    border-radius: 10px;
+  @media (min-width: 561px) and (max-width: 860px) {
+    .shot:not(.shot-wimika) {
+      height: auto;
+      aspect-ratio: 16 / 10;
+    }
+  }
+  /* Phones get each site's own phone layout, close enough to read. */
+  @media (max-width: 560px) {
+    .shot :global(.phones) {
+      display: block;
+    }
+    .shot :global(.from-tablet) {
+      display: none;
+    }
+    .shot-wimika {
+      aspect-ratio: 620 / 744;
+    }
+    .shot-drews {
+      height: auto;
+      aspect-ratio: 390 / 446;
+    }
   }
   /* The long name needs the whole line on narrow phones. */
   @media (max-width: 430px) {
@@ -763,18 +800,14 @@ const personData = {
       grid-column: 1 / -1;
     }
   }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .card:hover .shot-wimika :global(.wimika-d) {
-      transform: translateY(-1.2%);
+  @media (prefers-reduced-motion: no-preference) {
+    .card:active .shot {
+      transform: scale(0.985);
     }
-    .card:hover .shot-wimika :global(.wimika-m) {
-      transform: translateY(-4%);
-    }
-    .card:hover .shot-ojo :global(img) {
-      transform: scale(1.04);
-    }
-    .card:hover .shot-drews :global(img) {
-      transform: translateY(-1.2%);
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .card:hover .shot :global(:is(img, video)) {
+      transform: scale(1.02);
     }
   }
   @media (hover: hover) {
@@ -871,17 +904,6 @@ const personData = {
   @media (max-width: 860px) {
     .cards {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .shot-wimika {
-      aspect-ratio: 350 / 260;
-    }
-    .shot-wimika :global(.wimika-d) {
-      left: 6%;
-      width: 94%;
-    }
-    .shot-wimika :global(.wimika-m) {
-      top: 30%;
-      width: 26%;
     }
   }
 
