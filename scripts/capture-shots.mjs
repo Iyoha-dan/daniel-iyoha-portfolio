@@ -12,6 +12,8 @@ const sites = [
   // 3D page: ask for the 3D view (reduced motion would show its still version), give the models time
   // to load, and keep its fixed live card, which is part of the design.
   { slug: 'lagos-in-3d', url: 'https://owa-lagos-3d.web.app/?view=3d&theme=light', wait: 6000, keepFixed: true },
+  // Reduced motion skips its opening film; the car itself is still live 3D.
+  { slug: 'supercar-teardown', url: 'https://supercar-teardown.web.app', ready: '#view.ready', wait: 6000, keepFixed: true },
   // The live storm, without its loading screen. It needs a real graphics card (see `args` below).
   { slug: 'ojo-perfume', url: 'https://ojo-perfume.web.app/?view=3d&load=0', wait: 14000, keepFixed: true },
   // Reduced motion shows Tàn's still scenes, which are pictures of the same 3D.
@@ -29,7 +31,8 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--ignore-gpu-
 for (const site of sites.filter((s) => !only || s.slug === only)) {
   for (const view of views) {
     const page = await browser.newPage({ viewport: view.viewport, deviceScaleFactor: view.scale, reducedMotion: 'reduce' });
-    await page.goto(site.url, { waitUntil: 'networkidle' });
+    await page.goto(site.url, { waitUntil: site.ready ? 'load' : 'networkidle' });
+    if (site.ready) await page.waitForSelector(site.ready, { timeout: 60_000 }); // a big 3D download: wait for the model itself
     // Let entrance animations and web fonts settle before the capture.
     await page.waitForTimeout(site.wait ?? 1500);
     // Hide floating corner widgets (chat launchers, host badges) so they don't cover the design.

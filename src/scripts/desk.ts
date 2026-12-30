@@ -87,6 +87,9 @@ if (main) {
             // A click on empty space or the bare desk steps back out of a close-up.
             if (!id) return void (selected && select(null));
             if (id === 'lamp') switchTheme();
+            // A second click on the open object goes to its page: the case study, the CV or the game.
+            const page = id === selected && main!.querySelector<HTMLAnchorElement>(`#desk-${id} .btn-solid[href^="/"]`);
+            if (page) return page.click();
             select(id === selected && id !== 'lamp' ? null : id, { scroll: true });
           },
         });

@@ -1,11 +1,11 @@
 ---
 // The Work page's list: a ledger. Every project is one row with its name, what it is and what was
-// checked. A row opens in
-// place to show the screenshots, the checks and the links; one row is open at a time. Rows take the
-// same space at 6 projects or 20, and phones get the same pattern, stacked.
+// checked. The next row's title waits at the bottom of the screen; its project unrolls from behind it
+// as you scroll, and folds away under its own title once you've passed it. A click closes or opens one
+// by hand. A row shows a short scene from the site, the checks and the links.
 // - "Show first" reorders the rows for the visitor (the same routes as the header's Hiring? menu);
 //   it never hides a project.
-// - The open row replays its checks (Lighthouse scores, release flows, the Linkhut run), ending on
+// - A row replays its checks as it opens (Lighthouse scores, release flows, the Linkhut run), ending on
 //   the real figures from profile.ts.
 // Options compared in the "Work layouts for desktop" canvas (Dec 2026): this is option E.
 import { Image } from 'astro:assets';
@@ -23,6 +23,15 @@ const { projects, lede, lang = 'en' } = Astro.props;
 const t = ui[lang].work;
 
 const shots = import.meta.glob<{ default: ImageMetadata }>('../assets/work/*.jpg', { eager: true });
+// Each project's scene and the picture of its last moment (scripts/film-cards.mjs). Phones get their own
+// where the site has a phone layout. A project that isn't filmed yet shows its screenshots.
+const stills = import.meta.glob<{ default: ImageMetadata }>('../assets/cards/*.jpg', { eager: true });
+const clips = import.meta.glob<string>('../assets/cards/*.mp4', { eager: true, query: '?url', import: 'default' });
+const scene = (p: Project, phone = '') => {
+  const at = `../assets/cards/card-${p.shots}${phone}`;
+  return p.shots && clips[`${at}.mp4`] ? { clip: clips[`${at}.mp4`], still: stills[`${at}.jpg`].default } : undefined;
+};
+const shape = (i: ImageMetadata) => `${i.width} / ${i.height}`;
 const shot = (p: Project, size: 'desktop' | 'mobile') => p.shots && shots[`../assets/work/${p.shots}-${size}.jpg`]?.default;
 
 // The proof in plain words: two scores a non-developer can read, or the QA result.
@@ -83,22 +92,25 @@ const LIMIT = projects.length === 9 ? 9 : 8;
       projects.map((p, i) => {
         const desk = shot(p, 'desktop');
         const mob = shot(p, 'mobile');
+        const film = scene(p);
+        const small = film && scene(p, '-phone');
         const bugs = p.bugs?.length ? t.bugs(p.bugs.length) : '';
         return (
           <li
             class="row"
             data-row
             data-slug={p.slug}
-            data-open={i === 0 ? '' : undefined}
+            data-open
             data-more={i >= LIMIT ? '' : undefined}
             style={`--accent:${p.accent ?? 'var(--qa-panel)'}`}
           >
+            <div class="row-head" data-tick-ride>
             <h2 class="row-h">
               <button
                 type="button"
                 class="row-btn"
                 id={`work-${p.slug}-btn`}
-                aria-expanded={i === 0 ? 'true' : 'false'}
+                aria-expanded="true"
                 aria-controls={`work-${p.slug}`}
                 data-row-btn
               >
@@ -115,12 +127,26 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                 <span class="sign" aria-hidden="true" />
               </button>
             </h2>
+            </div>
 
             <div class="panel" id={`work-${p.slug}`} role="region" aria-labelledby={`work-${p.slug}-btn`}>
               <div class="panel-inner">
                 <div class="panel-body" data-panel>
-                  <div class="stage">
-                    {desk ? (
+                  {/* Phones and tablets: under the title rather than in it, so the title stays small while it's pinned. */}
+                  <p class="row-meta" aria-hidden="true">
+                    <span>{p.kind}</span>
+                    <span class="col-proof">
+                      ✓ {proof(p)}
+                      {bugs && <span class="proof-bugs"> · {bugs}</span>}
+                    </span>
+                  </p>
+                  <div class:list={['stage', film && 'film']} data-clip={film?.clip} data-clip-phone={small?.clip} style={film && `--shape:${shape(film.still)};--shape-phone:${shape((small ?? film).still)}`}>
+                    {film ? (
+                      <>
+                        <Image src={film.still} alt="" widths={[480, 720, 1100]} sizes="(min-width: 961px) 640px, 92vw" class:list={[small && 'from-tablet']} />
+                        {small && <Image src={small.still} alt="" widths={[390, 780]} sizes="92vw" class="phones" />}
+                      </>
+                    ) : desk ? (
                       <>
                         <span class="shot-d">
                           <Image src={desk} alt="" widths={[480, 720, 1080]} sizes="(min-width: 961px) 540px, 92vw" class="shot-d-img" />
@@ -134,7 +160,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                           <>
                             <span class="report-line">
                               {p.results.label}:{' '}
-                              <span data-count={total(p)} data-at="150" data-for="900">
+                              <span data-count={total(p)}>
                                 {total(p)}
                               </span>{' '}
                               {t.testCases}
@@ -143,7 +169,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                               <span class="bar-pass" />
                               <span class="bar-fail" />
                             </span>
-                            <span class="report-line legend step" style="--at:1050ms">
+                            <span class="report-line legend step" style="--at:300ms">
                               <span class="pass">
                                 {p.results.passed} {t.passed}
                               </span>
@@ -152,7 +178,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                               </span>
                             </span>
                             {p.bugs?.map((b, k) => (
-                              <span class="report-line bug step" style={`--at:${1250 + k * 180}ms`}>
+                              <span class="report-line bug step" style={`--at:${360 + k * 45}ms`}>
                                 <span>
                                   <span class="bug-id">{b.id}</span> · {b.severity}
                                 </span>
@@ -163,15 +189,15 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                         ) : (
                           <>
                             {(p.checks ?? []).map((c, k) => (
-                              <span class="report-line step" style={`--i:${k}`}>
-                                <span class="mark" style={`--done:${k * 140 + 360}ms`}>
+                              <span class="report-line">
+                                <span class="mark" style={`--done:${k * 45}ms`}>
                                   <span class="pend">·</span>
                                   <span class="tick">✓</span>
                                 </span>
                                 {c}
                               </span>
                             ))}
-                            <span class="report-line summary step" style={`--at:${(p.checks?.length ?? 0) * 140 + 450}ms`}>
+                            <span class="report-line summary step" style={`--at:${(p.checks?.length ?? 0) * 45 + 100}ms`}>
                               {t.summary(p.checks?.length ?? 0, p.checksLabel ?? 'checks')}
                             </span>
                           </>
@@ -185,13 +211,13 @@ const LIMIT = projects.length === 9 ? 9 : 8;
                       <span class="lh" aria-hidden="true">
                         <span class="lh-cmd">$ lighthouse {p.link?.label ?? p.title} · mobile</span>
                         {p.scores.values.map((s, k) => (
-                          <span class="lh-row step" style={`--i:${k}`}>
-                            <span class="mark" style={`--done:${k * 140 + 360}ms`}>
+                          <span class="lh-row">
+                            <span class="mark" style={`--done:${k * 45}ms`}>
                               <span class="pend">·</span>
                               <span class="tick">✓</span>
                             </span>
                             <span class="lh-label">{s.label}</span>
-                            <span class="lh-score" data-count={s.value} data-at={k * 140 + 150} data-for="520">
+                            <span class="lh-score step" style={`--at:${k * 45}ms`} data-count={s.value}>
                               {s.value}
                             </span>
                           </span>
@@ -232,6 +258,8 @@ const LIMIT = projects.length === 9 ? 9 : 8;
 </section>
 
 <script>
+  import '../scripts/cards';
+
   const root = document.querySelector<HTMLElement>('[data-work]');
   const list = root?.querySelector<HTMLElement>('[data-work-list]');
   if (root && list) {
@@ -241,75 +269,102 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const limit = Number(root.dataset.limit);
 
-    /* The check replay: rows step in and tick, outlines draw (CSS, under .is-running), numbers count up. */
-    const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-    let runId = 0;
-    const run = (el: HTMLElement) => {
+    /* The checks: the labels are there from the start; the ticks and results arrive together, once per
+       visit, when that part of the row comes into view (CSS, under .is-ready and .is-running). */
+    const run = (row: HTMLElement) => {
       if (reduced.matches) return;
-      const id = ++runId;
-      el.classList.remove('is-running');
+      const el = body(row);
+      el.classList.remove('is-ready', 'is-running');
       void el.offsetWidth; // restart the CSS animations
       el.classList.add('is-running');
-      const counters = [...el.querySelectorAll<HTMLElement>('[data-count]')];
-      const start = performance.now();
-      counters.forEach((c) => (c.textContent = '0'));
-      const tick = (now: number) => {
-        if (id !== runId) return counters.forEach((c) => (c.textContent = c.dataset.count!)); // another row took over
-        let busy = false;
-        for (const c of counters) {
-          const t = Math.min(Math.max((now - start - Number(c.dataset.at)) / Number(c.dataset.for), 0), 1);
-          c.textContent = String(Math.round(Number(c.dataset.count) * easeOut(t)));
-          if (t < 1) busy = true;
-        }
-        if (busy) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
     };
-
-    // Replays start once the list is on screen, so the first one isn't over before anyone sees it.
-    let seen = false;
-    const openRow = () => rows.find((r) => r.hasAttribute('data-open'));
-    const open = (row: HTMLElement | undefined, reveal = false) => {
+    if (!reduced.matches) {
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            seen.unobserve(e.target);
+            run(e.target.closest<HTMLElement>('[data-row]')!);
+          }
+        },
+        { threshold: 0.35, rootMargin: '-110px 0px -90px' },
+      );
       for (const r of rows) {
-        const on = r === row;
-        r.toggleAttribute('data-open', on);
-        button(r).setAttribute('aria-expanded', String(on));
+        const report = r.querySelector('.report, .lh');
+        if (!report) continue;
+        body(r).classList.add('is-ready');
+        seen.observe(report);
       }
-      if (!row) return;
-      if (seen) run(body(row));
-      // The row above may have just closed, pulling this one up past the top of the screen.
-      if (reveal)
-        setTimeout(() => {
-          if (row.getBoundingClientRect().top < 0) row.scrollIntoView({ block: 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
-        }, reduced.matches ? 0 : 440);
+    }
+
+    /* The scrolling itself is plain CSS: titles pin at the top and bottom of the screen (.row-head), so
+       it follows the hand exactly. All it needs from here is how far below a title may wait: as long as
+       the project before it is tall. */
+    const shown = () => [...list.querySelectorAll<HTMLElement>('[data-row]:not([hidden])')];
+    const isOpen = (r: HTMLElement) => r.hasAttribute('data-open');
+    const panel = (r: HTMLElement) => r.querySelector<HTMLElement>('.panel')!;
+    const measure = () => {
+      const all = shown();
+      const tall = all.map((r) => panel(r).offsetHeight);
+      all.forEach((r, i) => r.style.setProperty('--wait', `${i ? tall[i - 1] : 0}px`));
     };
-    new IntersectionObserver(
-      (entries, observer) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        seen = true;
-        const row = openRow();
-        if (row) run(body(row));
-        observer.disconnect();
-      },
-      { threshold: 0.25 },
-    ).observe(list);
+    const sizes = new ResizeObserver(measure);
+    rows.forEach((r) => sizes.observe(panel(r)));
+
+    // Where a row starts in the page, wherever its title is pinned now.
+    const start = (r: HTMLElement) => panel(r).getBoundingClientRect().top + scrollY - r.querySelector<HTMLElement>('.row-head')!.offsetHeight;
+    const pinTop = () => parseFloat(getComputedStyle(list).getPropertyValue('--pin'));
+    // Still waiting at the bottom, or barely showing.
+    const waiting = (r: HTMLElement) => panel(r).getBoundingClientRect().top > innerHeight - 120;
+    const goTo = (r: HTMLElement, smooth = true) =>
+      scrollTo({ top: start(r) - pinTop(), behavior: smooth && !reduced.matches ? 'smooth' : 'instant' });
+    // The sign is a plus until the project starts to show.
+    const showing = new IntersectionObserver((entries) => entries.forEach((e) => e.target.closest('[data-row]')!.toggleAttribute('data-shown', e.isIntersecting || e.boundingClientRect.top < 0)), {
+      rootMargin: '0px 0px -84px',
+    });
+    rows.forEach((r) => showing.observe(panel(r)));
+
+    const set = (row: HTMLElement, on: boolean) => {
+      if (isOpen(row) === on) return;
+      // Partly scrolled under its title: close at once and stay at that title, so nothing slides away.
+      const under = !on && panel(row).getBoundingClientRect().top < pinTop() + button(row).offsetHeight - 2;
+      const at = start(row) - pinTop();
+      list.classList.toggle('at-once', under);
+      row.toggleAttribute('data-open', on);
+      button(row).setAttribute('aria-expanded', String(on));
+      if (!under) return;
+      scrollTo({ top: at, behavior: 'instant' });
+      requestAnimationFrame(() => list.classList.remove('at-once'));
+    };
+    const open = (row: HTMLElement, smooth = true) => {
+      const far = waiting(row);
+      set(row, true);
+      if (far) goTo(row, smooth);
+    };
 
     for (const row of rows) {
-      // The tick on the test panel checks a row by opening it (src/scripts/tick.ts).
-      row.addEventListener('tick:check', () => open(row));
-      button(row).addEventListener('click', () => open(row.hasAttribute('data-open') ? undefined : row, true));
+      // The tick checks a row by opening it (src/scripts/tick.ts).
+      row.addEventListener('tick:check', () => {
+        open(row);
+        run(row);
+      });
+      // A click on a title waiting at the bottom brings that project up; on any other, closes or opens it.
+      button(row).addEventListener('click', (e) => {
+        if (!isOpen(row) || waiting(row)) open(row, e.detail > 0); // no gliding for the keyboard
+        else set(row, false);
+      });
       // Arrow keys move between rows, in the order they're shown.
       button(row).addEventListener('keydown', (e) => {
-        const shown = [...list.querySelectorAll<HTMLElement>('[data-row]:not([hidden])')];
-        const at = shown.indexOf(row);
-        const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: shown.length - 1 }[e.key];
-        if (to === undefined || !shown[to]) return;
+        const all = shown();
+        const at = all.indexOf(row);
+        const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (to === undefined || !all[to]) return;
         e.preventDefault();
-        button(shown[to]).focus();
+        button(all[to]).focus();
       });
     }
 
-    /* Show first: reorders the rows (never hides one) and opens the first. */
+    /* Show first: reorders the rows (never hides one). */
     const orders: Record<string, string[]> = JSON.parse(root.dataset.lenses!);
     const lensBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-lens]')];
     const status = root.querySelector<HTMLElement>('[data-lens-status]')!;
@@ -317,6 +372,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     let showAll = false;
     const applyLimit = () => {
       [...list.children].forEach((li, i) => ((li as HTMLElement).hidden = !showAll && i >= limit));
+      measure();
       if (more) more.hidden = showAll;
     };
     more?.addEventListener('click', () => {
@@ -333,7 +389,8 @@ const LIMIT = projects.length === 9 ? 9 : 8;
       }
       lensBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lens === id)));
       applyLimit();
-      open(list.firstElementChild as HTMLElement);
+      rows.forEach((r) => set(r, true));
+      measure();
       status.textContent = JSON.parse(root.dataset.showing!)[id] ?? '';
     };
     lensBtns.forEach((b) => b.addEventListener('click', () => setLens(b.dataset.lens!)));
@@ -406,11 +463,49 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--line-strong);
-  }
-  .row {
     border-bottom: 1px solid var(--line-strong);
-    scroll-margin-top: 88px;
+    --pin: 65px; /* just under the site's header */
+  }
+  .row-head {
+    position: relative;
+    z-index: 2;
+    border-top: 1px solid var(--line-strong);
+    background: var(--paper);
+  }
+  /* Titles pin at both ends of the screen, and the projects slide between them. A sticky element can't
+     leave its own row, so each row reaches up over the one before (the ::before, cancelled out by the
+     margin): that is the room its title has to wait in. */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+    :global(html.js) .row {
+      margin-top: calc(var(--wait, 0px) * -1);
+      pointer-events: none; /* it lies over the project before it */
+    }
+    :global(html.js) .row::before {
+      content: '';
+      display: block;
+      height: var(--wait, 0px);
+    }
+    .row > * {
+      pointer-events: auto;
+    }
+    :global(html.js) .row-head {
+      position: sticky;
+      top: var(--pin);
+      bottom: 0;
+    }
+    /* Links reached with the keyboard stop clear of both titles, and what slides away under a title
+       doesn't show again through the see-through header. */
+    :global(html:has([data-work-list])) {
+      scroll-padding: 150px 0 110px;
+    }
+    :global(body:has([data-work-list]) header.top) {
+      background: var(--paper);
+    }
+    @media (max-width: 720px) {
+      :global(body:has([data-work-list]) .tick-toast) {
+        bottom: calc(104px + env(safe-area-inset-bottom));
+      }
+    }
   }
   .row-h {
     margin: 0;
@@ -482,20 +577,21 @@ const LIMIT = projects.length === 9 ? 9 : 8;
   .sign::after {
     transform: rotate(90deg);
   }
-  .row[data-open] .sign::after {
+  .row[data-open][data-shown] .sign::after,
+  :global(html:not(.js)) .sign::after {
     transform: none;
   }
   @media (hover: hover) and (pointer: fine) {
-    .row:not([data-open]) .row-btn:hover .row-title {
+    .row:not([data-open][data-shown]) .row-btn:hover .row-title {
       translate: 10px 0;
     }
   }
 
-  /* The open row: height grows from 0 (grid rows 0fr → 1fr). Without JavaScript every row stays open. */
+  /* Closed and opened by hand (grid rows 0fr ↔ 1fr), quicker to close than to open. */
   .panel {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows 420ms var(--ease-out);
+    transition: grid-template-rows 250ms var(--ease-out);
   }
   .panel-inner {
     min-height: 0;
@@ -503,15 +599,26 @@ const LIMIT = projects.length === 9 ? 9 : 8;
   }
   :global(html.js) .row:not([data-open]) .panel {
     grid-template-rows: 0fr;
+    transition-duration: 200ms;
   }
   :global(html.js) .row:not([data-open]) .panel-inner {
     visibility: hidden;
-    transition: visibility 0s 420ms;
+    transition: visibility 0s 200ms;
+  }
+  .at-once :is(.panel, .panel-inner) {
+    transition: none !important;
   }
   .panel-body {
     display: grid;
     gap: 18px;
-    padding: 4px 0 32px;
+    padding: 0 0 32px;
+  }
+  .row-meta {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 -2px;
+    line-height: 1.35;
+    color: var(--ink-2);
   }
 
   /* The stage: the project's colour with its screenshots, or the test report for QA work. */
@@ -522,6 +629,51 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     border-radius: 14px;
     background: var(--accent);
     box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  /* A filmed project: the scene fills the stage, in its own shape. */
+  .stage.film {
+    height: auto;
+    padding: 0;
+    aspect-ratio: var(--shape);
+  }
+  .film::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .film :global(:is(img, video)) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .film :global(video) {
+    /* A hair larger, so the picture behind never shows at the rounded corners. */
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+  .film :global(video.on) {
+    opacity: 1;
+  }
+  .film :global(.phones) {
+    display: none;
+  }
+  @media (max-width: 560px) {
+    .stage.film {
+      aspect-ratio: var(--shape-phone);
+    }
+    .film :global(.phones) {
+      display: block;
+    }
+    .film :global(.from-tablet) {
+      display: none;
+    }
   }
   .shot-d {
     position: relative;
@@ -684,23 +836,31 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     cursor: pointer;
   }
 
-  /* The replay. Without .is-running (or with reduced motion) everything shows its final state. */
+  /* The checks arriving. With reduced motion everything simply shows its final state. */
   @media (prefers-reduced-motion: no-preference) {
+    .is-ready :is(.step, .mark .tick) {
+      opacity: 0;
+    }
+    .is-ready .pend {
+      opacity: 0.5;
+    }
+    .is-ready .fill {
+      clip-path: inset(0 100% 0 0 round 3px);
+    }
     .is-running .step {
-      animation: step-in 300ms var(--ease-out) both;
-      animation-delay: var(--at, calc(150ms + var(--i, 0) * 140ms));
+      animation: step-in 200ms var(--ease-out) both;
+      animation-delay: var(--at);
     }
     .is-running .mark .pend {
       animation: pend-out 1ms linear both;
       animation-delay: var(--done);
     }
     .is-running .mark .tick {
-      animation: tick-in 260ms var(--ease-out) both;
+      animation: tick-in 200ms var(--ease-out) both;
       animation-delay: var(--done);
     }
     .is-running .fill {
-      animation: bar-fill 900ms var(--ease-out) both;
-      animation-delay: 150ms;
+      animation: bar-fill 400ms var(--ease-out) both;
     }
   }
   @keyframes step-in {
@@ -720,7 +880,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
   @keyframes tick-in {
     from {
       opacity: 0;
-      transform: scale(0.3);
+      transform: scale(0.8);
     }
   }
   @keyframes bar-fill {
@@ -732,6 +892,18 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     }
   }
   @media (max-width: 960px) {
+    .row-btn {
+      padding: 16px 0;
+    }
+    /* Still in the button for screen readers; people see .row-meta. */
+    .row-btn :is(.row-kind, .col-proof) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .stage:has(.report) {
       padding-top: 18px;
     }
@@ -739,6 +911,9 @@ const LIMIT = projects.length === 9 ? 9 : 8;
 
   /* ---------- Desktop: one line per row, and the open row splits into stage and side ---------- */
   @media (min-width: 961px) {
+    .row-meta {
+      display: none;
+    }
     .row-btn {
       grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1.25fr) 24px;
       column-gap: 32px;
@@ -753,7 +928,7 @@ const LIMIT = projects.length === 9 ? 9 : 8;
     .panel-body {
       grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
       gap: 48px;
-      padding: 4px 0 44px;
+      padding: 0 0 44px;
     }
     .stage {
       height: 420px;

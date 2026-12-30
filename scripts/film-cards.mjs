@@ -1,7 +1,7 @@
-// Films the short scenes on the homepage's project cards from the real sites, then saves each as a
+// Films the short scenes on the homepage's project cards and the Work page from the real sites, then saves each as a
 // small clip (.mp4) plus its last moment as a picture (.jpg) in src/assets/cards.
 //
-//   node scripts/film-cards.mjs wimika | wimika-phone | drewsvisualz | drewsvisualz-phone | ojo
+//   node scripts/film-cards.mjs <scene>     (the scenes are the names in SCENES, below: a project's `shots` name, plus -phone)
 //
 // The sites are slowed down while filming, so every frame is a real one, and played back at full speed.
 // Òjò draws its storm on request: its dev server must be running (port 4471). Needs ffmpeg.
@@ -13,23 +13,33 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const name = process.argv[2];
+const ELLA = 'header,.fab,#nl-badge-frame{visibility:hidden!important}';
 const SCENES = {
   // crop = the part of the page to film; out = clip size; crf = higher is smaller
   wimika: { view: [1440, 900], scale: 1.5, crop: [40, 120, 1376, 750], out: '1376:750', secs: 1.6, slow: 0.05, crf: 23 },
   'wimika-phone': { view: [1440, 900], scale: 2, crop: [735, 116, 620, 744], out: '800:960', secs: 1.9, slow: 0.05, crf: 23 },
   drewsvisualz: { view: [1000, 788], scale: 1.2, crop: [0, 0, 1000, 788], out: '1000:788', secs: 4.4, slow: 0.09, crf: 26 },
   'drewsvisualz-phone': { view: [390, 446], scale: 2, crop: [0, 0, 390, 446], out: '780:892', secs: 4.4, slow: 0.09, crf: 26 },
-  ojo: { view: [800, 640], scale: 1.5, out: '720:568', secs: 4.6, crf: 29 },
+  'ojo-perfume': { view: [800, 640], scale: 1.5, out: '720:568', secs: 4.6, crf: 29 },
+  // The rest are pages filmed while they scroll (scroll: from and to, as a share of the page) or while something is pressed.
+  ellanielos: { url: 'https://ellanielos.com.ng/see-it-stitched/', press: true, view: [1000, 788], scale: 1.2, out: '1000:788', secs: 2.8, slow: 0.15, crf: 26, hide: ELLA },
+  'ellanielos-phone': { url: 'https://ellanielos.com.ng/see-it-stitched/', press: true, view: [390, 446], scale: 2, out: '780:892', secs: 2.8, slow: 0.15, crf: 26, hide: ELLA },
+  chidinma: { url: 'https://dinmajj.github.io/', scroll: [0, 0.257], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.2, slow: 0.15, crf: 31 },
+  'chidinma-phone': { url: 'https://dinmajj.github.io/', scroll: [0, 0.143], view: [390, 446], scale: 2, out: '780:892', secs: 4.2, slow: 0.15, crf: 31 },
+  // The 3D sites without their text, which would be too small to read here.
+  'tan-solar': { url: 'https://tan-solar-lagos.web.app/', ready: 'window.__tan?.ready', scroll: [0.6, 0.735], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.8, slow: 0.12, crf: 28, hide: '.top,.spark,.flight .pin>:not(canvas){visibility:hidden!important}' },
+  'lagos-in-3d': { url: 'https://owa-lagos-3d.web.app/', ready: 'window.__owa?.ready', scroll: [0.2, 0.46], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.8, slow: 0.12, crf: 28, hide: 'main,.site-head,.live-card{visibility:hidden!important}' },
+  'supercar-teardown': { url: 'https://supercar-teardown.web.app/?still', ready: "document.querySelector('#view.ready')", scroll: [0.965, 0.875], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.2, slow: 0.12, crf: 27, hide: 'body *:not(main):not(canvas):not(:has(canvas)){visibility:hidden!important}' },
 };
 const s = SCENES[name];
 if (!s) throw new Error(`Pick one of: ${Object.keys(SCENES).join(', ')}`);
 const dir = mkdtempSync(join(tmpdir(), 'cards-'));
 const file = (i) => join(dir, `${String(i).padStart(4, '0')}.jpg`);
 
-const browser = await chromium.launch({ channel: 'chrome' });
-const context = await browser.newContext({ viewport: { width: s.view[0], height: s.view[1] }, deviceScaleFactor: name === 'ojo' ? 1 : s.scale });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu'] });
+const context = await browser.newContext({ viewport: { width: s.view[0], height: s.view[1] }, deviceScaleFactor: name === 'ojo-perfume' ? 1 : s.scale });
 const page = await context.newPage();
-const input = name === 'ojo' ? await storm() : await site();
+const input = name === 'ojo-perfume' ? await storm() : await site();
 await browser.close();
 
 const out = `src/assets/cards/card-${name}`;
@@ -37,7 +47,7 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', ...input.args, '-vf', `format=gbrp,
 await sharp(input.last).jpeg({ quality: 90, mozjpeg: true }).toFile(`${out}.jpg`);
 console.log(`${out}: ${input.frames} frames`);
 
-/** wimika.ng and drewsvisualz.web.app, filmed as pages. */
+/** Every site but Òjò, filmed as a page. */
 async function site() {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Animation.enable');
@@ -52,7 +62,30 @@ async function site() {
   });
   const slowDown = () => Promise.all([page.evaluate((k) => window.__rate(k), s.slow), cdp.send('Animation.setPlaybackRate', { playbackRate: s.slow })]);
   let during = async () => {};
-  if (name.startsWith('drewsvisualz')) {
+  if (s.url) {
+    await page.goto(s.url);
+    if (s.ready) {
+      await page.mouse.move(300, 300); // some 3D waits for the first sign of a visitor
+      await page.waitForFunction(s.ready, null, { timeout: 60_000 });
+    }
+    if (s.hide) await page.addStyleTag({ content: s.hide });
+    const go = (share) => page.evaluate((k) => scrollTo({ top: k * (document.scrollingElement.scrollHeight - innerHeight), behavior: 'instant' }), share);
+    if (s.scroll) await go(s.scroll[0]);
+    if (s.press) await page.evaluate(() => scrollTo({ top: document.querySelector('.hoop').getBoundingClientRect().top + scrollY - Math.max(12, (innerHeight - document.querySelector('.hoop').getBoundingClientRect().height) / 2), behavior: 'instant' }));
+    await page.waitForTimeout(3500);
+    await slowDown();
+    let pressed = false;
+    during = async (t) => {
+      if (s.scroll) {
+        // Hold a moment, move, and settle on the last picture.
+        const u = Math.min(1, Math.max(0, (t / (s.secs * 1000) - 0.06) / 0.8));
+        await go(s.scroll[0] + (s.scroll[1] - s.scroll[0]) * u * u * (3 - 2 * u));
+      } else if (!pressed && t > 250) {
+        pressed = true;
+        await page.locator('input[type=radio]').nth(1).dispatchEvent('click');
+      }
+    };
+  } else   if (name.startsWith('drewsvisualz')) {
     await page.addInitScript((k) => window.__rate(k), s.slow);
     await cdp.send('Animation.setPlaybackRate', { playbackRate: s.slow });
     await page.goto('https://drewsvisualz.web.app/', { waitUntil: 'commit' });
@@ -78,7 +111,7 @@ async function site() {
       if (step === 1 && t > 230) { step = 2; await tap(false); await send.dispatchEvent('click'); if (name === 'wimika-phone') await page.evaluate(() => document.querySelector('.phone').classList.add('near')); } // on a phone, move in on the warning
     };
   }
-  const [x, y, width, height] = s.crop;
+  const [x, y, width, height] = s.crop ?? [0, 0, ...s.view];
   const began = Date.now(), at = () => (Date.now() - began) * s.slow, times = [];
   while (at() < s.secs * 1000) {
     const t = at();

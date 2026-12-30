@@ -211,6 +211,32 @@ export const projects: Project[] = [
     shots: 'drewsvisualz',
   },
   {
+    slug: 'supercar-teardown',
+    accent: '#3b2a12',
+    stat: 'Over 100 automated checks',
+    group: 'web',
+    kind: 'Concept · 3D scroll story',
+    title: 'Supercar teardown',
+    role: 'Designed and built it',
+    summary:
+      'A supercar you take apart by scrolling. The wheel slides off, the panels lift away and the V8 comes out, with each part named and measured. Then it all goes back together, and you can turn the car, pick a paint colour and start the engine.',
+    built: [
+      'An original car, modelled in Blender inside and out: cabin, chassis, twin-turbo V8 and gearbox',
+      'Live 3D in the browser, driven by scroll, with real part sizes measured from the model',
+      'Six paint colours that change the car and the page around it',
+      'An ending with sound: the engine starts, revs and the car drives off',
+    ],
+    checked: [
+      'Over 100 automated checks in Chrome, covering the scroll, turning, colours, sound and phone layouts',
+      'Tried on a real iPhone, where I found and fixed the crashes that only happened there',
+      'If a device can’t show the 3D, the same story comes in pictures, in all six colours',
+    ],
+    stack: ['Blender', 'WebGL', 'JavaScript', 'Playwright', 'Firebase Hosting'],
+    link: { href: 'https://supercar-teardown.web.app', label: 'supercar-teardown.web.app' },
+    shots: 'supercar-teardown',
+    note: 'A concept piece: the car is fictional, and so are its power, weight and speed figures.',
+  },
+  {
     slug: 'ojo-perfume',
     accent: '#7a3b22',
     stat: 'Ten products · 28 automated tests',

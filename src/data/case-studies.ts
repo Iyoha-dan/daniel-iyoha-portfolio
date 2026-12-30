@@ -148,6 +148,43 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
   },
 
+  'supercar-teardown': {
+    lede: 'A showcase for a supercar that doesn’t exist. You take it apart by scrolling, from the front wheel to the gearbox, then watch it go back together, start up and drive off.',
+    facts: [
+      { label: 'Role', value: 'Designed and built it' },
+      { label: 'Type', value: 'Concept site, one page' },
+      { label: 'Car', value: 'Original, with no real brand' },
+    ],
+    sections: [
+      {
+        heading: 'The idea',
+        paragraphs: [
+          'Most car sites show you the outside. I wanted to show what is under it, one part at a time, with the visitor in control of the pace.',
+          'I first planned it as a long run of finished pictures that play as you scroll. They looked good, but the full journey would have been far too much to download. So I rebuilt it as live 3D, which also means you can turn the car and repaint it at any point.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          'The car in Blender, inside and out: bodywork, seats and stitching, chassis, a twin-turbo V8 and its gearbox.',
+          'The 3D in WebGL, without a 3D library. Lines run from each name to its part, and follow it as the car moves.',
+          'Six paint colours. Picking one repaints the car and shifts the colours of the page with it.',
+          'An opening where the car comes together out of the dark, and an ending with a real V8 recording kept in time with the picture.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          'Over 100 automated checks in Chrome: every stop, turning by mouse and touch, the colours, the sound’s timing, and layouts from small phones to large screens.',
+          'On a real iPhone, Safari kept shutting the page down. I narrowed it to two drawing steps that only that phone objected to, and changed both.',
+          'The car looked rough while it moved, though it was clean when still. Laptops now smooth the edges more in motion, and slower ones step back to lighter settings by themselves.',
+          'If the 3D can’t load, visitors get the same story in pictures, in the colour they pick.',
+          'The site is hidden from search engines on purpose, because the car isn’t real.',
+        ],
+      },
+    ],
+  },
+
   'ojo-perfume': {
     lede: 'A concept shop for a perfume and body spray brand I made up. Òjò is Yoruba for rain, and the whole site follows that idea: the homepage is a Lagos rainstorm you scroll through, and the shop after it is the calm, clear air.',
     facts: [

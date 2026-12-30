@@ -18,6 +18,12 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.goto('/');
 });
 
+// The Work page shows eight projects first; press its button to see the rest.
+const showAllWork = async (page) => {
+  const more = page.locator('[data-more-btn]');
+  if (await more.isVisible()) await more.click();
+};
+
 test.describe('home', () => {
   test('has one h1 and a descriptive title', async ({ page }) => {
     await expect(page.locator('h1')).toHaveCount(1);
@@ -28,6 +34,7 @@ test.describe('home', () => {
     await page.goto('/work');
     const rows = page.locator('[data-work-list] [data-row]');
     await expect(rows).toHaveCount(projects.length);
+    await showAllWork(page);
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const [i, p] of projects.entries()) {
       const row = rows.nth(i);
@@ -107,7 +114,7 @@ test.describe('project cards that play', () => {
     await shots(page).nth(1).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect.poll(async () => (await played(page)).length, { timeout: 12_000 }).toBe(3);
     const [, second, third] = await played(page);
-    expect(second.src).toContain('card-ojo.');
+    expect(second.src).toContain('card-ojo-perfume.');
     expect(third.src).toContain('card-drewsvisualz.');
     expect(third.at - second.at).toBeGreaterThan(2000); // never two at the same moment
     await expect(clips(page)).toHaveCount(0, { timeout: 12_000 });
@@ -124,7 +131,7 @@ test.describe('project cards that play', () => {
     await shots(page).nth(0).scrollIntoViewIfNeeded();
     await expect.poll(async () => (await played(page)).length).toBe(1);
     await shots(page).nth(2).scrollIntoViewIfNeeded();
-    await expect.poll(() => asked.map((u) => u.match(/card-([\w-]+?)\./)![1]).sort().join(' ')).toBe('drewsvisualz-phone ojo wimika-phone');
+    await expect.poll(() => asked.map((u) => u.match(/card-([\w-]+?)\./)![1]).sort().join(' ')).toBe('drewsvisualz-phone ojo-perfume wimika-phone');
     for (const i of [0, 2]) await expect(shots(page).nth(i).locator('img:visible')).toHaveAttribute('src', /-phone/);
   });
 
@@ -590,8 +597,10 @@ test.describe('work index', () => {
   const row = (page, slug: string) => page.locator(`[data-work-list] [data-row][data-slug="${slug}"]`);
   const btn = (page, slug: string) => row(page, slug).locator('[data-row-btn]');
   const openRow = async (page, slug: string) => {
-    if ((await btn(page, slug).getAttribute('aria-expanded')) !== 'true') await btn(page, slug).click();
-    await expect(btn(page, slug)).toHaveAttribute('aria-expanded', 'true');
+    await showAllWork(page);
+    // Every project is laid out; scrolling to it is all it takes to see it.
+    await row(page, slug).locator('.stage').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(row(page, slug).locator('.stage')).toBeInViewport();
   };
   const order = (page) => rows(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.slug));
   const desktop = async (page) => {
@@ -606,18 +615,126 @@ test.describe('work index', () => {
     }
   });
 
-  test('one row is open at a time, and clicking the open row closes it', async ({ page }) => {
-    await desktop(page);
-    await expect(btn(page, first.slug)).toHaveAttribute('aria-expanded', 'true');
-    await expect(row(page, first.slug).locator('[data-cta]')).toBeVisible();
+  // What is on top at a point on the screen: which row, and is it the title or the project?
+  const under = (page, y: number) =>
+    page.evaluate((y: number) => {
+      const el = document.elementsFromPoint(innerWidth * 0.3, y).find((e) => !e.closest('[data-tick], [data-tick-toast]'));
+      return [el?.closest<HTMLElement>('[data-row]')?.dataset.slug, el?.closest('.row-head') ? 'title' : 'project'];
+    }, y);
+  const toPanel = (page, slug: string, y: number) =>
+    row(page, slug).locator('.panel').evaluate((el, y) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - y, behavior: 'instant' }), y);
+
+  for (const [name, width, height] of [
+    ['desktop', 1440, 900],
+    ['phone', 390, 760],
+  ] as const) {
+    test(`${name}: the next title waits at the bottom, and a project folds away under its own title`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const shown = await page.locator('[data-row]:not([hidden])').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.slug!));
+      for (const [n, slug] of shown.entries()) {
+        const next = shown[n + 1];
+        const tall = (await row(page, slug).locator('.panel').boundingBox())!.height;
+        await toPanel(page, slug, height - tall / 2); // half unrolled
+        if (next) expect(await under(page, height - 20), slug).toEqual([next, 'title']);
+        await expect(row(page, slug)).toHaveAttribute('data-shown', '');
+        await toPanel(page, slug, 0); // its top is now behind the header
+        expect(await under(page, 65 + 24), slug).toEqual([slug, 'title']);
+        expect((await under(page, 65 + (await btn(page, slug).boundingBox())!.height + 30))[1], slug).toBe('project');
+      }
+    });
+  }
+
+  test('nothing on the page moves unless you scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(500);
+    const places = () => page.locator('.panel:visible').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+    const before = await places();
+    for (let n = 0; n < 12; n++) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(120);
+      expect(await places()).toEqual(before);
+    }
+  });
+
+  test('a click on a waiting title brings that project up; on an open one, closes it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await toPanel(page, first.slug, 300);
+    await btn(page, second.slug).click();
+    await expect.poll(async () => Math.round((await btn(page, second.slug).boundingBox())!.y)).toBeLessThan(70);
+    await btn(page, second.slug).click();
+    await expect(btn(page, second.slug)).toHaveAttribute('aria-expanded', 'false');
+    // A closed row's links are out of reach, not just squeezed to zero height.
+    await expect(row(page, second.slug).locator('[data-cta]')).toBeHidden();
     await btn(page, second.slug).click();
     await expect(btn(page, second.slug)).toHaveAttribute('aria-expanded', 'true');
+    await expect(row(page, second.slug).locator('[data-cta]')).toBeVisible();
+  });
+
+  test('closing a project you are halfway through keeps its title where it is', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await toPanel(page, first.slug, -100);
+    const before = (await btn(page, first.slug).boundingBox())!.y;
+    await btn(page, first.slug).click();
     await expect(btn(page, first.slug)).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
-    // A closed row's links are out of reach, not just squeezed to zero height.
-    await expect(row(page, first.slug).locator('[data-cta]')).toBeHidden();
-    await btn(page, second.slug).click();
-    await expect(page.locator('[data-row][data-open]')).toHaveCount(0);
+    expect(Math.abs((await btn(page, first.slug).boundingBox())!.y - before)).toBeLessThan(2);
+    await expect(btn(page, second.slug)).toBeInViewport();
+  });
+
+  test('links reached with the keyboard are never hidden behind the pinned titles', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    await btn(page, first.slug).focus();
+    for (let n = 0; n < 9; n++) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(700); // the page glides to it
+      const seen = await page.evaluate(() => {
+        const el = document.activeElement!;
+        const r = el.getBoundingClientRect();
+        const top = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((e) => !e.closest('[data-tick], [data-tick-toast], .garland'));
+        return el === top || el.contains(top!) ? '' : el.textContent;
+      });
+      expect(seen).toBe('');
+    }
+  });
+
+  test('reduced motion: every project is simply open, and no clip is fetched', async ({ page }) => {
+    const asked: string[] = [];
+    await page.goto('about:blank'); // leave the page opened before each test, or its clips count too
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    page.on('request', (r) => r.url().includes('.mp4') && asked.push(r.url()));
+    await page.goto('/work');
+    await expect(page.locator('[data-row]:not([data-open])')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(asked).toHaveLength(0);
+  });
+
+  test('every website plays its own scene, fetched about a screen before you reach it', async ({ page }) => {
+    for (const p of projects.filter((q) => q.shots)) {
+      await expect(row(page, p.slug).locator('[data-clip]'), p.slug).toHaveAttribute('data-clip', new RegExp(`card-${p.shots}\\.`));
+    }
+    await page.goto('about:blank');
+    const asked = new Set<string>();
+    page.on('request', (r) => r.url().includes('.mp4') && asked.add(r.url()));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/work');
+    const video = row(page, first.slug).locator('video');
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime).catch(() => 9)).toBeGreaterThan(0); // playing, or already over
+    await expect(video).toHaveCount(0, { timeout: 10_000 });
+    expect(asked.size).toBe(1);
+    const films = projects.filter((q) => q.shots);
+    await toPanel(page, second.slug, 400); // the next film is just below the screen
+    await expect.poll(() => [...asked].some((u) => u.includes(`card-${films[1].shots}.`))).toBe(true);
+    expect(asked.size).toBeLessThanOrEqual(3); // the far ones wait their turn
+  });
+
+  test('coming back from a case study lands on the same project', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openRow(page, projects[3].slug);
+    await page.waitForTimeout(700);
+    await row(page, projects[3].slug).locator('[data-cta]').click();
+    await expect(page).toHaveURL(new RegExp(`/work/${projects[3].slug}$`));
+    await page.goBack();
+    await expect(btn(page, projects[3].slug)).toHaveAttribute('aria-expanded', 'true');
+    await expect(btn(page, projects[3].slug)).toBeInViewport();
   });
 
   test('the open row runs its checks and lands on the real results', async ({ page }) => {
@@ -625,7 +742,7 @@ test.describe('work index', () => {
     for (const p of projects) {
       await openRow(page, p.slug);
       const body = row(page, p.slug).locator('[data-panel]');
-      await expect(body).toHaveClass(/is-running/);
+      if (p.scores || p.results || p.checks) await expect(body).toHaveClass(/is-running/);
       const counters = body.locator('[data-count]');
       // Every number counts up to the figure in profile.ts, never past it or short of it.
       for (const el of await counters.all()) await expect(el).toHaveText((await el.getAttribute('data-count'))!);
@@ -639,7 +756,8 @@ test.describe('work index', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await desktop(page);
     const p = projects.find((q) => q.results)!;
-    await openRow(page, p.slug);
+    await page.reload();
+    await expect(btn(page, p.slug)).toHaveAttribute('aria-expanded', 'true');
     const body = row(page, p.slug).locator('[data-panel]');
     await expect(body).not.toHaveClass(/is-running/);
     await expect(body.locator('[data-count]')).toHaveText(String(p.results!.passed + p.results!.failed));
@@ -689,11 +807,22 @@ test.describe('work index', () => {
     await expect(btn(page, projects[0].slug)).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('a long list opens on eight projects, and one button shows the rest', async ({ page }) => {
+    test.skip(projects.length < 10, 'short enough to show in full');
+    const shown = page.locator('[data-work-list] [data-row]:visible');
+    await expect(shown).toHaveCount(8);
+    await page.getByRole('button', { name: `Show ${projects.length - 8} more projects` }).click();
+    await expect(shown).toHaveCount(projects.length);
+    await expect(btn(page, projects[8].slug)).toBeFocused(); // the first one that was hidden
+    await expect(page.locator('[data-more-btn]')).toBeHidden();
+  });
+
   test('phones: the same rows, stacked, with nothing sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await page.locator('#work').scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await showAllWork(page);
     // Every row is a full-width tap target, and the "Show first" buttons are big enough to tap.
     for (const b of await rows(page).locator('[data-row-btn]').all()) {
       const box = (await b.boundingBox())!;
@@ -702,8 +831,9 @@ test.describe('work index', () => {
     }
     for (const b of await page.locator('[data-lens]').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const p = projects[3];
-    await btn(page, p.slug).click();
+    await openRow(page, p.slug);
     await expect(row(page, p.slug).locator('[data-cta]')).toBeVisible();
+    await expect(row(page, p.slug).locator('.row-meta')).toContainText(p.kind);
   });
 });
 
@@ -1144,8 +1274,8 @@ test.describe('german pages', () => {
       await page.goto(path);
       for (const width of [360, 320]) {
         await page.setViewportSize({ width, height: 780 });
-        const widest = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(widest, `${path} at ${width}`).toBeLessThanOrEqual(width);
+        // Polled: the tick needs a moment to step back in after the window shrinks under it.
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}`).toBeLessThanOrEqual(width);
       }
     }
   });
@@ -1430,6 +1560,18 @@ test.describe('3D desk', () => {
       await expect(page.locator('#desk-camera')).toBeHidden();
     });
 
+    test('a second click on an object opens its case study', async ({ page }) => {
+      // Arriving with the camera open, as from the homepage's desk, its close-up sits mid-picture.
+      await page.goto('/desk#camera');
+      await expect(page.locator('#desk-camera')).toBeVisible();
+      const canvas = page.locator('[data-scene][data-ready] canvas');
+      await expect(canvas).toBeVisible();
+      await page.waitForTimeout(1500); // the camera move
+      const { width, height } = (await canvas.boundingBox())!;
+      await canvas.click({ position: { x: width / 2, y: height / 2 } });
+      await expect(page).toHaveURL(/\/work\/drewsvisualz$/);
+    });
+
     test('a click on empty space steps back to the whole desk', async ({ page }) => {
       await page.getByRole('button', { name: /DREWSVISUALZ/ }).click();
       await expect(page.locator('#desk-camera')).toBeVisible();
@@ -1551,6 +1693,7 @@ test.describe('tick', () => {
     await page.setViewportSize({ width: 1440, height: 2600 });
     const p = projects[2];
     const btn = page.locator(`[data-row][data-slug="${p.slug}"] [data-row-btn]`);
+    await btn.click(); // with reduced motion every row starts open
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     await dragTo(page, await center(btn));
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
@@ -1607,9 +1750,11 @@ test.describe('tick', () => {
 
     test('tap it, then tap a project to check it', async ({ page }) => {
       await page.goto('/work');
+      const btn = page.locator(`[data-row][data-slug="${projects[3].slug}"] [data-row-btn]`);
+      await btn.tap(); // with reduced motion every row starts open
+      await expect(btn).toHaveAttribute('aria-expanded', 'false');
       await tick(page).tap();
       await expect(page.locator('[data-tick-card]')).toBeVisible();
-      const btn = page.locator(`[data-row][data-slug="${projects[3].slug}"] [data-row-btn]`);
       await btn.tap();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await expect(page.locator('[data-tick-card]')).toBeHidden();
@@ -1618,10 +1763,11 @@ test.describe('tick', () => {
 
     test('"Put it back" puts it down without checking anything', async ({ page }) => {
       await page.goto('/work');
+      const open = await page.locator('[data-row][data-open]').count();
       await tick(page).tap();
       await page.getByRole('button', { name: 'Put it back' }).tap();
       await expect(page.locator('[data-tick-card]')).toBeHidden();
-      await expect(page.locator('[data-row][data-open]')).toHaveCount(1);
+      await expect(page.locator('[data-row][data-open]')).toHaveCount(open);
       await expect(tick(page)).not.toHaveClass(/is-lifted/);
     });
   });
@@ -1667,7 +1813,7 @@ test.describe('tick, checking the page', () => {
   test('stands still while you read, and the green line is gone', async ({ page }) => {
     await page.goto('/about');
     await stamped(page, 'contrast');
-    await expect(toast(page)).toBeHidden({ timeout: 6000 });
+    await expect(toast(page)).toBeHidden({ timeout: 9000 }); // it says two things, about 6.5 seconds in all
     const top = () => tick(page).evaluate((el) => el.getBoundingClientRect().top + scrollY);
     const before = await top();
     await page.evaluate(() => scrollTo({ top: 60, behavior: 'instant' }));

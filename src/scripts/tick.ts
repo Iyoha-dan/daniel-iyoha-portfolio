@@ -134,10 +134,13 @@ if (tick && pupils && toast && card && cancel) {
       if (home && tick.previousElementSibling !== home) home.after(tick);
       return;
     }
-    if (tick.parentElement !== document.body) document.body.append(tick);
+    // A pinned title takes it along (the Work page); otherwise it stands in the page.
+    const ride = stop.el.closest<HTMLElement>('[data-tick-ride]');
+    if (tick.parentElement !== (ride ?? document.body)) (ride ?? document.body).append(tick);
     const { x, y } = spotAt(stop);
-    tick.style.left = `${x}px`;
-    tick.style.top = `${y - foot()}px`;
+    const r = ride?.getBoundingClientRect();
+    tick.style.left = `${x - (r ? r.left + scrollX : 0)}px`;
+    tick.style.top = `${y - foot() - (r ? r.top + ride!.clientTop + scrollY : 0)}px`;
   };
   // A one-off move (a class with an animation on it), restarted if it's already running.
   const timers = new Map<string, number>();
@@ -292,6 +295,8 @@ if (tick && pupils && toast && card && cancel) {
     () => {
       clearTimeout(still);
       still = window.setTimeout(sync, 140);
+      // A pinned title moves on and would leave the label behind.
+      if (at?.el.closest('[data-tick-ride]') && toast.classList.contains('is-beside') && !toast.hidden) hush();
     },
     { passive: true },
   );

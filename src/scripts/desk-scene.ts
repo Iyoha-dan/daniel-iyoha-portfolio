@@ -11,6 +11,7 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  ExtrudeGeometry,
   Group,
   HemisphereLight,
   IcosahedronGeometry,
@@ -24,6 +25,7 @@ import {
   Raycaster,
   Scene,
   ShadowMaterial,
+  Shape,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -123,7 +125,7 @@ function decal(g: Group, z: number, x0: number, x1: number, y0: number, y1: numb
 }
 
 // ---------- the objects ----------
-type Built = { group: Group; anchor: Vector3; idle?: (t: number) => void };
+type Built = { group: Group; anchor: Vector3; idle?: (t: number, lift: number) => void };
 
 function build(id: string): Built {
   const g = new Group();
@@ -175,6 +177,40 @@ function build(id: string): Built {
       glass.position.set((161 - 100) * S, 7 * S, (38 - 55) * S + 0.02);
       g.add(glass);
       [cx, cy, top] = [161, 24, 20];
+      break;
+    }
+    case 'car': {
+      // The gold supercar. Picked, its bodywork lifts off the engine and settles again.
+      const [x0, y0, wide] = [129.5, 36, 9.5];
+      const slab = (into: Group, pts: number[][], y: number, w: number, m: Mat) => {
+        const side = new Shape(pts.map(([px, pz]) => new Vector2((x0 + px - 100) * S, pz * S)));
+        const mesh = new Mesh(new ExtrudeGeometry(side, { depth: w * S, bevelEnabled: false }), material(m));
+        mesh.position.z = (y - 55) * S;
+        into.add(shadowy(mesh));
+      };
+      box(g, x0 + 0.5, y0 + 0.5, 0.9, 21.5, wide - 1, 1, { color: INK });
+      box(g, x0 + 4, y0 + 3, 1.9, 5, 4, 1.6, { color: '#9aa0a6', rough: 0.4 });
+      for (const wx of [4.6, 17.6]) {
+        for (const wy of [0.2, wide - 0.2]) {
+          const tyre = new Mesh(new CylinderGeometry(0.2, 0.2, 0.17, 12), material({ color: INK }));
+          const rim = new Mesh(new CylinderGeometry(0.12, 0.12, 0.19, 10), material({ color: '#d8ad62', rough: 0.4 }));
+          for (const part of [tyre, rim]) {
+            part.rotation.x = Math.PI / 2;
+            part.position.set((x0 + wx - 100) * S, 0.2, (y0 + wy - 55) * S);
+            g.add(shadowy(part));
+          }
+        }
+      }
+      const shell = new Group();
+      g.add(shell);
+      slab(shell, [[0, 2], [22.4, 1.6], [22.4, 2.6], [19.4, 4.1], [15.5, 4.5], [1, 5], [0, 4.6]], y0, wide, { color: '#c99a50', rough: 0.45 });
+      slab(shell, [[3, 4.7], [15.8, 4.1], [11.4, 6.5], [7.6, 6.6]], y0 + 1.3, wide - 2.6, { color: '#24272b', rough: 0.25 });
+      slab(shell, [[3, 4.9], [8, 6.5], [11.2, 6.5], [11, 6.8], [7.6, 6.85], [2.4, 5]], y0 + 1.8, wide - 3.6, { color: '#c99a50', rough: 0.45 });
+      box(shell, x0 + 22.35, y0 + 0.8, 2.1, 0.15, wide - 1.6, 0.35, { color: '#ffffff', emissive: '#ffffff', glow: 0.6 });
+      idle = (t, lift) => {
+        shell.position.y = Math.max(0, Math.sin(t * 1.4)) * 0.28 * lift;
+      };
+      [cx, cy, top] = [140.5, 41, 13];
       break;
     }
     case 'bottle': {
@@ -292,7 +328,7 @@ function build(id: string): Built {
   return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle };
 }
 
-export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'bottle', 'panel', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
+export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'car', 'bottle', 'panel', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
 
 export function createDesk(o: Options): DeskScene {
   const { container, tag } = o;
@@ -591,8 +627,9 @@ export function createDesk(o: Options): DeskScene {
         dirty = shadowsDirty = true;
       }
       // The bug only stirs while you look at its jar.
-      if (it.idle && id === active && !o.reduceMotion) {
-        it.idle(t);
+      // They run until the object is back down, so nothing is left hanging halfway.
+      if (it.idle && (id === active || it.lift > 0.002) && !o.reduceMotion) {
+        it.idle(t, it.lift);
         dirty = shadowsDirty = true;
       }
     }
