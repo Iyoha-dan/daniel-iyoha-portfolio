@@ -807,13 +807,13 @@ test.describe('work index', () => {
     await expect(btn(page, projects[0].slug)).toHaveAttribute('aria-expanded', 'true');
   });
 
-  test('a long list opens on eight projects, and one button shows the rest', async ({ page }) => {
-    test.skip(projects.length < 10, 'short enough to show in full');
+  test('a long list opens on nine projects, and one button shows the rest', async ({ page }) => {
+    test.skip(projects.length < 11, 'short enough to show in full');
     const shown = page.locator('[data-work-list] [data-row]:visible');
-    await expect(shown).toHaveCount(8);
-    await page.getByRole('button', { name: `Show ${projects.length - 8} more projects` }).click();
+    await expect(shown).toHaveCount(9);
+    await page.getByRole('button', { name: `Show ${projects.length - 9} more projects` }).click();
     await expect(shown).toHaveCount(projects.length);
-    await expect(btn(page, projects[8].slug)).toBeFocused(); // the first one that was hidden
+    await expect(btn(page, projects[9].slug)).toBeFocused(); // the first one that was hidden
     await expect(page.locator('[data-more-btn]')).toBeHidden();
   });
 

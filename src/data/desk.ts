@@ -34,6 +34,7 @@ export const deskItems: DeskItem[] = [
   project('phone', 'Phone', 'MoneyGuard', 'moneyguard-launch'),
   project('shirt', 'Folded T-shirt', 'Ellanielos', 'ellanielos'),
   project('camera', 'Camera', 'DREWSVISUALZ', 'drewsvisualz'),
+  project('tooth', 'Porcelain tooth', 'Chew', 'chew-dental'),
   project('car', 'Model car', 'Supercar teardown', 'supercar-teardown'),
   project('bottle', 'Perfume bottle', 'Òjò', 'ojo-perfume'),
   project('panel', 'Solar panel', 'Tàn', 'tan-solar'),

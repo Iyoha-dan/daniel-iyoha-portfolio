@@ -62,6 +62,7 @@ const deProjects: Record<string, Partial<Project>> = {
   },
   ellanielos: { kind: 'Website für ein kleines Unternehmen' },
   chidinma: { kind: 'Persönliches Portfolio · Datenanalystin' },
+  'chew-dental': { kind: 'Konzept · Terminbuchung beim Zahnarzt', stat: '17 automatische Prüfungen' },
   'supercar-teardown': { kind: 'Konzept · 3D-Scroll-Story', stat: 'Über 100 automatische Prüfungen' },
   'ojo-perfume': { kind: 'Konzept · 3D-Onlineshop', stat: 'Zehn Produkte · 28 automatische Tests' },
   'tan-solar': { kind: 'Konzept · 3D-Scroll-Story', stat: '9 automatische Tests' },

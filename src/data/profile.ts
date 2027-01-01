@@ -211,6 +211,32 @@ export const projects: Project[] = [
     shots: 'drewsvisualz',
   },
   {
+    slug: 'chew-dental',
+    accent: '#4a1f22',
+    stat: '17 automated checks',
+    group: 'web',
+    kind: 'Concept · Dental booking',
+    title: 'Chew',
+    role: 'Designed and built it',
+    summary:
+      'A concept site for a Lagos dentist I made up. The page is an open mouth with your appointment card inside. Tap the tooth that hurts, it lights up, and the card fills itself in. Patients don’t need the dental words, and the dentist gets the right tooth number.',
+    built: [
+      'A booking form you answer by pointing at a tooth, with other choices for people who aren’t sure',
+      '32 porcelain teeth modelled in Blender, each with its own picture lit from inside',
+      'Earlier times offered to people whose pain keeps them awake',
+      'The name, the logo and a mouth drawn separately for phones',
+    ],
+    checked: [
+      '17 automated checks in Chrome, including a full booking on desktop and phone sizes',
+      'Every glow measured against its own tooth, at both sizes',
+      'Works with a keyboard alone, and without movement for visitors who ask for that',
+    ],
+    stack: ['Blender', 'JavaScript', 'GSAP', 'Playwright', 'Firebase Hosting'],
+    link: { href: 'https://chew-dental.web.app', label: 'chew-dental.web.app' },
+    shots: 'chew-dental',
+    note: 'A concept piece: Chew is an invented clinic. Times and prices are samples, and the booking sends nothing.',
+  },
+  {
     slug: 'supercar-teardown',
     accent: '#3b2a12',
     stat: 'Over 100 automated checks',

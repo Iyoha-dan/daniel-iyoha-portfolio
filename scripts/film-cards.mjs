@@ -29,6 +29,9 @@ const SCENES = {
   // The 3D sites without their text, which would be too small to read here.
   'tan-solar': { url: 'https://tan-solar-lagos.web.app/', ready: 'window.__tan?.ready', scroll: [0.6, 0.735], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.8, slow: 0.12, crf: 28, hide: '.top,.spark,.flight .pin>:not(canvas){visibility:hidden!important}' },
   'lagos-in-3d': { url: 'https://owa-lagos-3d.web.app/', ready: 'window.__owa?.ready', scroll: [0.2, 0.46], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.8, slow: 0.12, crf: 28, hide: 'main,.site-head,.live-card{visibility:hidden!important}' },
+  // Chew: a booking, tapped through on the live page (steps: when, and what gets pressed).
+  'chew-dental': { url: 'https://chew-dental.web.app/', book: 1, view: [1440, 900], scale: 1.2, crop: [500, 14, 946, 872], out: '1000:922', secs: 4.9, slow: 0.12, crf: 25, hide: 'header{visibility:hidden!important}' },
+  'chew-dental-phone': { url: 'https://chew-dental.web.app/', book: 1, view: [390, 844], scale: 2, crop: [0, 186, 390, 596], out: '780:1192', secs: 4.9, slow: 0.12, crf: 26, hide: 'header{visibility:hidden!important}' },
   'supercar-teardown': { url: 'https://supercar-teardown.web.app/?still', ready: "document.querySelector('#view.ready')", scroll: [0.965, 0.875], view: [1000, 788], scale: 1.2, out: '1000:788', secs: 4.2, slow: 0.12, crf: 27, hide: 'body *:not(main):not(canvas):not(:has(canvas)){visibility:hidden!important}' },
 };
 const s = SCENES[name];
@@ -74,9 +77,12 @@ async function site() {
     if (s.press) await page.evaluate(() => scrollTo({ top: document.querySelector('.hoop').getBoundingClientRect().top + scrollY - Math.max(12, (innerHeight - document.querySelector('.hoop').getBoundingClientRect().height) / 2), behavior: 'instant' }));
     await page.waitForTimeout(3500);
     await slowDown();
-    let pressed = false;
+    let pressed = false, next = 0;
+    const steps = [[450, () => pick(1)], [1500, () => document.querySelectorAll('.opt button')[2].click()], [2400, () => document.querySelectorAll('.opt button')[0].click()], [3200, () => document.querySelector('[data-done]').click()]];
     during = async (t) => {
-      if (s.scroll) {
+      if (s.book) {
+        if (steps[next] && t > steps[next][0]) await page.evaluate(steps[next++][1]);
+      } else if (s.scroll) {
         // Hold a moment, move, and settle on the last picture.
         const u = Math.min(1, Math.max(0, (t / (s.secs * 1000) - 0.06) / 0.8));
         await go(s.scroll[0] + (s.scroll[1] - s.scroll[0]) * u * u * (3 - 2 * u));

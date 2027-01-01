@@ -56,8 +56,8 @@ for (const r of hireRoutes) {
   lensOrders[r.id] = [...first, ...projects.map((p) => p.slug).filter((s) => !first.includes(s))];
 }
 const lenses = (['all', 'tester', 'developer', 'business'] as const).filter((id) => lensOrders[id]);
-// Eight rows, then a button for the rest; never a button that hides a single project.
-const LIMIT = projects.length === 9 ? 9 : 8;
+// Nine rows, then a button for the rest; never a button that hides a single project.
+const LIMIT = projects.length === 10 ? 10 : 9;
 ---
 
 <section

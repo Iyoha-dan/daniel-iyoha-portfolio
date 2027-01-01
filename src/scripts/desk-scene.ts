@@ -125,11 +125,13 @@ function decal(g: Group, z: number, x0: number, x1: number, y0: number, y1: numb
 }
 
 // ---------- the objects ----------
-type Built = { group: Group; anchor: Vector3; idle?: (t: number, lift: number) => void };
+// idle moves while the object is picked; lit follows how far it's lifted, also with reduced motion.
+type Built = { group: Group; anchor: Vector3; idle?: (t: number, lift: number) => void; lit?: (lift: number) => void };
 
 function build(id: string): Built {
   const g = new Group();
   let idle: Built['idle'];
+  let lit: Built['lit'];
   let top = 0; // height of the name tag, desk units
   let cx = 0,
     cy = 0;
@@ -177,6 +179,42 @@ function build(id: string): Built {
       glass.position.set((161 - 100) * S, 7 * S, (38 - 55) * S + 0.02);
       g.add(glass);
       [cx, cy, top] = [161, 24, 20];
+      break;
+    }
+    case 'tooth': {
+      // The Chew molar, standing on its roots. Picked, it lights up warm from inside, like on the site.
+      const enamel = (color: string) => {
+        const m = material({ color, emissive: '#ff6a14', rough: 0.3 });
+        m.emissiveIntensity = m.userData.baseGlow = 0;
+        return m;
+      };
+      const [white, root] = [enamel('#fbf8f2'), enamel('#efe3d2')];
+      const crown = new BoxGeometry(1.5, 1, 1.36, 4, 4, 4);
+      const at = crown.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        const [u, v, w] = [at.getX(i) / 0.75, at.getY(i) / 0.5, at.getZ(i) / 0.68];
+        // Rounded sides that narrow to the neck, and four cusps with a dip between them.
+        const side = (1 - 0.22 * Math.min(u * u, w * w)) * (v < 0 ? 1 - 0.16 * v * v : 1 - 0.12 * v * v);
+        const cusp = v > 0.9 ? (Math.abs(u) === 0.5 && Math.abs(w) === 0.5 ? 0.14 : u === 0 || w === 0 ? -0.06 : 0) : 0;
+        at.setXYZ(i, u * 0.75 * side, v * 0.5 + cusp, w * 0.68 * side);
+      }
+      crown.computeVertexNormals();
+      const body = new Mesh(crown, white);
+      body.position.set((84 - 100) * S, 0.98, (83 - 55) * S);
+      g.add(shadowy(body));
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const leg = new Mesh(new CylinderGeometry(0.34, 0.15, 0.6, 7), root);
+        leg.position.set((84 - 100) * S + dx * 0.3, 0.3, (83 - 55) * S + dz * 0.26);
+        leg.rotation.set(-dz * 0.1, 0, dx * 0.1);
+        g.add(shadowy(leg));
+      }
+      lit = (lift) => {
+        for (const m of [white, root]) {
+          m.userData.baseGlow = lift * 0.55;
+          m.emissiveIntensity = m.userData.baseGlow * (m.userData.k ?? 1);
+        }
+      };
+      [cx, cy, top] = [84, 83, 19];
       break;
     }
     case 'car': {
@@ -325,10 +363,10 @@ function build(id: string): Built {
   }
   g.userData.id = id;
   g.traverse((o) => (o.userData.id = id));
-  return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle };
+  return { group: g, anchor: new Vector3((cx - 100) * S, top * S, (cy - 55) * S), idle, lit };
 }
 
-export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'car', 'bottle', 'panel', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
+export const DESK_IDS = ['monitor', 'phone', 'shirt', 'camera', 'tooth', 'car', 'bottle', 'panel', 'danfo', 'chart', 'jar', 'cv', 'handheld', 'mug', 'lamp'];
 
 export function createDesk(o: Options): DeskScene {
   const { container, tag } = o;
@@ -624,6 +662,7 @@ export function createDesk(o: Options): DeskScene {
       it.liftTo = id === active ? 1 : 0;
       if (Math.abs(it.liftTo - it.lift) > 0.002) {
         it.lift += (it.liftTo - it.lift) * (o.reduceMotion ? 1 : 0.18);
+        it.lit?.(it.lift);
         dirty = shadowsDirty = true;
       }
       // The bug only stirs while you look at its jar.

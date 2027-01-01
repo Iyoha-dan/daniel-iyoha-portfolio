@@ -148,6 +148,48 @@ export const caseStudies: Record<string, CaseStudy> = {
     ],
   },
 
+  'chew-dental': {
+    lede: 'A concept site for a Lagos dentist I made up. Booking usually starts with a form that asks what’s wrong. Here you point at the tooth instead, and the form fills itself in.',
+    facts: [
+      { label: 'Role', value: 'Designed and built it' },
+      { label: 'Type', value: 'Concept site, one page' },
+      { label: 'Brand', value: 'Invented for the piece' },
+    ],
+    sections: [
+      {
+        heading: 'The idea',
+        paragraphs: [
+          'Someone with toothache knows exactly where it hurts, but not what the tooth is called. So the page is an open mouth, and the headline says “Show us where it hurts.” Tap the tooth and the card writes “Second-last tooth, top left” for you and “Tooth 27” for the dentist.',
+          'On a phone the teeth run around the edge of the screen, so the phone itself becomes the mouth.',
+        ],
+      },
+      {
+        heading: 'The first version looked cheap',
+        paragraphs: [
+          'I liked the idea from the start, but not how it looked: flat cartoon teeth, chunky letters, and pink, red and blue all shouting at once.',
+          'I kept the idea and rebuilt the look. The teeth became porcelain under soft light, the page became one family of clay and wine, and only one thing is allowed to be bright: the tooth you chose.',
+        ],
+      },
+      {
+        heading: 'What I built',
+        list: [
+          '32 teeth modelled and lit in Blender, in two arrangements: one for desktop and one for phones.',
+          'A separate picture of every tooth lit from inside, packed into one file, so the glow falls on the teeth beside it. The mouth and all its glows are about 140 KB on a phone.',
+          'A booking card that asks where, how bad and when. Any answer can be changed without losing the others.',
+          'A logo where the w is a tooth, with two cusps and two roots.',
+        ],
+      },
+      {
+        heading: 'How I checked it',
+        list: [
+          '17 automated checks in Chrome: a full booking at desktop and phone sizes, keyboard only, reduced motion, and a short laptop screen.',
+          'The light that runs round the teeth stopped partway on my own laptop. The page was asking for 32 small pictures at once, and some never arrived. They now travel as one file.',
+          'After that I measured where each glow lands. On phones they were in the wrong places, which a simple pass had missed.',
+          'The site is hidden from search engines on purpose, because the clinic isn’t real.',
+        ],
+      },
+    ],
+  },
   'supercar-teardown': {
     lede: 'A showcase for a supercar that doesn’t exist. You take it apart by scrolling, from the front wheel to the gearbox, then watch it go back together, start up and drive off.',
     facts: [
